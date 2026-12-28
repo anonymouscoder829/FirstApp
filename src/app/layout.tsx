@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Lorem Ipsum",
-  description: "Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
+  title: "Elite — Websites for local businesses",
+  description:
+    "Pick a ready-made theme for your bakery, gym or salon. We set it up, you manage it from your own admin panel.",
 };
 
 export default function RootLayout({
