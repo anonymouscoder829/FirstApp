@@ -2,31 +2,48 @@ import { howItWorksSteps } from "../data/landing-content";
 
 export function HowItWorksSection() {
   return (
-    <section id="how-it-works" className="bg-white py-14 sm:py-[4.75rem]">
+    <section
+      id="how-it-works"
+      className="scroll-mt-20 bg-white py-16 sm:py-24"
+    >
       <div className="mx-auto w-full max-w-[1120px] px-5 sm:px-8">
-        <h2 className="mb-[0.45rem] text-[2.05rem] font-bold leading-[1.2] tracking-[-0.025em] text-[#111319]">
-          How it works
-        </h2>
-        <p className="mb-9 max-w-[560px] text-[0.9rem] text-[#5d6470]">
-          From first call to a live website, without you touching any code.
-        </p>
+        <div className="mb-12 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <div>
+            <p className="mb-2 text-[13px] font-medium text-[#6b7280]">
+              How it works
+            </p>
+            <h2 className="text-[clamp(1.7rem,3vw,2.15rem)] font-semibold leading-[1.15] tracking-[-0.03em] text-[#111827]">
+              Live in three straightforward steps
+            </h2>
+          </div>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <a
+            href="#book-a-demo"
+            className="inline-flex w-fit items-center gap-1.5 text-[13.5px] font-medium text-[#111827] underline underline-offset-4 transition-opacity hover:opacity-70"
+          >
+            Request a callback
+          </a>
+        </div>
+
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-3 md:gap-10">
           {howItWorksSteps.map((step) => (
-            <article
+            <div
               key={step.number}
-              className="rounded-[10px] border border-[#e6e8ec] bg-white px-[1.55rem] pb-[1.85rem] pt-[1.7rem]"
+              className="border-t border-[#e5e7eb] pt-5"
             >
-              <div className="mb-[0.85rem] text-[1.65rem] font-normal leading-none text-[#b78d37]">
-                {step.number}
+              <div className="mb-4 flex items-center justify-between text-[12.5px]">
+                <span className="font-mono font-medium text-[#111827]">
+                  {step.number}
+                </span>
+                <span className="text-[#6b7280]">{step.meta}</span>
               </div>
-              <h3 className="mb-2 text-[0.98rem] font-bold text-[#111319]">
+              <h3 className="mb-2 text-[16px] font-semibold tracking-[-0.015em] text-[#111827]">
                 {step.title}
               </h3>
-              <p className="text-[0.84rem] leading-[1.55] text-[#5d6470]">
+              <p className="text-[14.5px] leading-[1.6] text-[#525866]">
                 {step.description}
               </p>
-            </article>
+            </div>
           ))}
         </div>
       </div>

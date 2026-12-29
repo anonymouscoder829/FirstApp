@@ -2,37 +2,44 @@ import { HeroPreviewMockup } from "./HeroPreviewMockup";
 
 export function HeroSection() {
   return (
-    <section className="bg-[#0f1218] pb-15 pt-10 text-white sm:pb-[5.25rem] sm:pt-15">
-      <div className="mx-auto grid w-full max-w-[1120px] grid-cols-1 items-center gap-10 px-5 sm:px-8 lg:grid-cols-[1.05fr_1fr] lg:gap-12">
+    <section className="bg-white pb-16 pt-12 sm:pb-24 sm:pt-16">
+      <div className="mx-auto grid w-full max-w-[1120px] grid-cols-1 items-center gap-12 px-5 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14">
         <div>
-          <p className="mb-4 text-[0.72rem] font-semibold uppercase tracking-[0.08em] text-[#d4aa48]">
-            Websites for local businesses
+          <p className="mb-4 text-[13px] font-medium text-[#6b7280]">
+            For bakeries, gyms &amp; salons
           </p>
-          <h1 className="mb-[1.15rem] text-[clamp(2.15rem,3.9vw,3.05rem)] font-bold leading-[1.1] tracking-[-0.028em] text-white">
-            Your business, live
-            <br />
-            at
-            <span className="block text-[#e5b84b]">yourname.elite.com</span>
+
+          <h1 className="mb-5 text-[clamp(2.2rem,4.4vw,3.4rem)] font-semibold leading-[1.07] tracking-[-0.035em] text-[#111827]">
+            A website built to bring local customers straight to you.
           </h1>
-          <p className="mb-7 max-w-[455px] text-[0.94rem] leading-[1.58] text-[#a9b0bc]">
-            Pick a ready-made theme for your bakery, gym or salon. We set it up,
-            you manage it from your own admin panel, and customers reach you by
-            call, WhatsApp or enquiry.
+
+          <p className="mb-7 max-w-[490px] text-[16px] leading-[1.6] text-[#525866]">
+            Get a ready-made website on{" "}
+            <span className="font-mono text-[14.5px] text-[#111827]">
+              yourname.elite.com
+            </span>
+            . Our team handles setup — you update menus, offers, photos and
+            enquiries from one simple admin panel.
           </p>
-          <div className="flex flex-wrap items-center gap-[0.8rem]">
+
+          <div className="flex flex-wrap items-center gap-3">
             <a
               href="#themes"
-              className="inline-flex items-center justify-center whitespace-nowrap rounded-md bg-[#e5b84b] px-5 py-[0.62rem] text-[0.85rem] font-semibold text-[#0f1218] transition-colors hover:bg-[#d8aa3d]"
+              className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-md bg-[#111827] px-5 text-[13.5px] font-medium text-white transition-colors hover:bg-[#1f2937]"
             >
-              See live demos
+              Explore live demos
             </a>
             <a
-              href="#plans"
-              className="inline-flex items-center justify-center whitespace-nowrap rounded-md border border-[#303644] bg-transparent px-5 py-[0.62rem] text-[0.85rem] font-semibold text-[#f3f4f6] transition-colors hover:border-[#4a5265] hover:bg-white/[0.04]"
+              href="#book-a-demo"
+              className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-md border border-[#d1d5db] bg-white px-5 text-[13.5px] font-medium text-[#111827] transition-colors hover:bg-[#f9fafb]"
             >
-              View plans
+              Book a demo
             </a>
           </div>
+
+          <p className="mt-7 text-[13px] text-[#6b7280]">
+            No code required · Setup handled for you · Manage from your phone
+          </p>
         </div>
 
         <HeroPreviewMockup />

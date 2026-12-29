@@ -3,168 +3,160 @@ import type {
   FeatureItem,
   PricingPlan,
   StepItem,
-  ThemePreviewCard,
 } from "@/types/marketing";
 
 export const howItWorksSteps: StepItem[] = [
   {
-    number: "1",
+    number: "01",
     title: "Tell us about your business",
     description:
-      "Share your business name, the web address you want, your email and phone.",
+      "Share your business name, the subdomain you want, your phone number and the theme style you like.",
+    meta: "~2 minutes",
+    icon: "message",
   },
   {
-    number: "2",
-    title: "We set up your site",
+    number: "02",
+    title: "We launch your site",
     description:
-      "We pick your theme, create your address and give you your admin login.",
+      "Our team sets up your theme, connects your web address and sends your private admin login.",
+    meta: "Zero coding required",
+    icon: "rocket",
   },
   {
-    number: "3",
+    number: "03",
     title: "Manage it yourself",
     description:
-      "Update your menu, plans, photos and offers from your own admin panel.",
-  },
-];
-
-export const themePreviewCards: ThemePreviewCard[] = [
-  {
-    id: "bakery",
-    title: "Bakery",
-    description:
-      "Today's specials, menu, custom cake requests and delivery areas.",
-    subdomain: "hk.elite.com",
-    brand: "HK Bakery",
-    bannerText: "Today's specials",
-    href: "#book-a-demo",
-    colors: {
-      canvas: "#fdf5ec",
-      brand: "#a13d12",
-      bannerBg: "#bf3f11",
-      bannerText: "#ffffff",
-      block: "#fcd8b4",
-    },
-  },
-  {
-    id: "gym",
-    title: "Gym",
-    description: "Plans, class timetable, trainers and free trial booking.",
-    subdomain: "ironfit.elite.com",
-    brand: "IronFit Gym",
-    bannerText: "Book a free trial",
-    href: "#book-a-demo",
-    colors: {
-      canvas: "#141920",
-      brand: "#c8f526",
-      bannerBg: "#c8f526",
-      bannerText: "#111319",
-      block: "#252b36",
-    },
-  },
-  {
-    id: "salon",
-    title: "Salon",
-    description: "Service menu, offers, stylists and appointment requests.",
-    subdomain: "lumi.elite.com",
-    brand: "Lumi Salon",
-    bannerText: "Book your appointment",
-    href: "#book-a-demo",
-    colors: {
-      canvas: "#faf0f5",
-      brand: "#7b2253",
-      bannerBg: "#7b2253",
-      bannerText: "#ffffff",
-      block: "#ecd0df",
-    },
+      "Update your menu, plans, photos, specials and contact details anytime from your own admin panel.",
+    meta: "Phone-friendly panel",
+    icon: "sliders",
   },
 ];
 
 export const marketingFeatures: FeatureItem[] = [
   {
     title: "Your own web address",
-    description: "A subdomain such as hk.elite.com, live from day one.",
+    description:
+      "Go live on a clean subdomain such as hk.elite.com from day one — with custom domain support on Super.",
+    icon: "globe",
   },
   {
-    title: "Admin panel",
-    description: "Edit, update, delete and monitor your site any time.",
+    title: "Simple admin panel",
+    description:
+      "Edit menus, prices, timings, offers, sections and gallery photos anytime without calling a developer.",
+    icon: "layout",
   },
   {
     title: "Enquiry inbox",
-    description: "Every request from your site lands in one place.",
+    description:
+      "Every custom cake request, free-trial enquiry and appointment message lands neatly in one place.",
+    icon: "inbox",
   },
   {
-    title: "Photos and videos",
-    description: "Show your work with a gallery and YouTube videos.",
+    title: "Photos & YouTube videos",
+    description:
+      "Showcase your work, space and specials with an organised gallery and embedded video sections.",
+    icon: "media",
   },
   {
-    title: "WhatsApp button",
-    description: "Customers message you in one tap, right from your site.",
+    title: "One-tap WhatsApp button",
+    description:
+      "Let customers message you straight from your website with sticky mobile call and chat controls.",
+    icon: "whatsapp",
   },
   {
     title: "Google reviews",
-    description: "Show what customers say about you, automatically.",
+    description:
+      "Highlight real feedback from your Google Business Profile to build instant trust with new visitors.",
+    icon: "star",
   },
 ];
 
+/**
+ * Update monthlyPrice / yearlyPrice here once final plan pricing is decided.
+ */
 export const pricingPlans: PricingPlan[] = [
   {
+    id: "normal",
     name: "Normal",
-    price: "[YOUR PRICE]",
-    period: "/ month",
-    yearlyNote: "or [YOUR PRICE] / year",
+    tagline: "Everything you need to get your local business online cleanly.",
+    monthlyPrice: "Custom",
+    yearlyPrice: "Custom",
+    monthlyNote: "Billed directly each month",
+    yearlyNote: "Ask about yearly savings",
+    ctaLabel: "Choose Normal",
     features: [
-      "Your own subdomain",
-      "Admin panel",
-      "Gallery and enquiry inbox",
-      "Contact and opening hours",
+      "Your own subdomain address",
+      "Full tenant admin panel",
+      "Gallery, videos & enquiry inbox",
+      "Contact details, map & opening hours",
+      "One-tap WhatsApp button",
     ],
   },
   {
+    id: "pro",
     name: "Pro",
-    price: "[YOUR PRICE]",
-    period: "/ month",
-    yearlyNote: "or [YOUR PRICE] / year",
+    tagline: "Built for growing shops that update offers and attract local leads.",
+    monthlyPrice: "Custom",
+    yearlyPrice: "Custom",
+    monthlyNote: "Billed directly each month",
+    yearlyNote: "Ask about yearly savings",
+    ctaLabel: "Choose Pro",
     badge: "Most popular",
     featured: true,
     features: [
       "Everything in Normal",
-      "Google reviews",
-      "WhatsApp share of your specials",
-      "Extra branches",
+      "Google reviews integration",
+      "Share today's specials to WhatsApp",
+      "Extra branch locations",
     ],
   },
   {
+    id: "super",
     name: "Super",
-    price: "[YOUR PRICE]",
-    period: "/ month",
-    yearlyNote: "or [YOUR PRICE] / year",
+    tagline: "Complete white-label presence under your own custom domain.",
+    monthlyPrice: "Custom",
+    yearlyPrice: "Custom",
+    monthlyNote: "Billed directly each month",
+    yearlyNote: "Ask about yearly savings",
+    ctaLabel: "Choose Super",
     features: [
       "Everything in Pro",
-      "Your own custom domain",
-      'No "Powered by Elite" link',
-      "Priority support",
+      "Connect your own custom domain",
+      'Remove "Powered by Elite" footer link',
+      "Priority onboarding & support",
     ],
   },
 ];
 
 export const faqItems: FaqItem[] = [
   {
-    question: "Do I need technical skills?",
+    question: "Do I need technical skills to run my website?",
     answer:
-      "No. We set everything up, and you update content from a simple admin panel.",
+      "Not at all. We set up your theme, subdomain and initial structure. Afterwards, you update items, offers, photos and hours from a clean admin panel designed for non-technical owners.",
   },
   {
-    question: "Can I use my own domain later?",
-    answer: "Yes, on the Super plan you can connect your own domain.",
+    question: "Will my website look good on mobile phones?",
+    answer:
+      "Yes. Every theme is built mobile-first with quick Call, WhatsApp and enquiry buttons so customers visiting from Google Maps or Instagram can reach you in one tap.",
   },
   {
-    question: "How do I pay?",
+    question: "How do customer enquiries reach me?",
     answer:
-      "You pay us directly, monthly or yearly. There is no online checkout on the site.",
+      "Every enquiry submitted on your site is saved inside your admin inbox with customer name, phone number and message. Customers can also message you directly on WhatsApp.",
   },
   {
-    question: "What if I stop paying?",
+    question: "Can I use my own custom domain later?",
     answer:
-      "Your site shows a temporarily unavailable page until your plan is active again.",
+      "Yes. Start immediately on your own subdomain (for example hk.elite.com), and upgrade to the Super plan whenever you are ready to connect a custom domain.",
+  },
+  {
+    question: "How do I pay for my subscription?",
+    answer:
+      "Subscription fees are paid directly to us monthly or yearly. There is no payment gateway or transaction commission taken on your customer enquiries.",
+  },
+  {
+    question: "What happens if my subscription expires?",
+    answer:
+      "Your website displays a polite temporarily unavailable page (HTTP 503) so search engines know it is temporary, and comes right back online once your plan is renewed.",
   },
 ];
