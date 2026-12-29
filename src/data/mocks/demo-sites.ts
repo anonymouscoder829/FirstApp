@@ -1,12 +1,14 @@
-// TEMPORARY DEMO DATA — replace with real database / CMS data later.
-import type { BusinessCategory, DemoSiteData } from "@/templates/types";
+// Temporary mock tenant data — swap with database/API queries once connected.
+import type { SiteContent } from "@/types/site";
+import type { BusinessCategory } from "@/types/template";
 
-export const demoSites: Record<BusinessCategory, DemoSiteData> = {
+export const demoSites: Record<BusinessCategory, SiteContent> = {
   bakery: {
     category: "bakery",
     businessName: "HK Bakery",
     subdomain: "hk.elite.com",
-    tagline: "Baked fresh every morning with real butter, heritage flour, and zero shortcuts.",
+    tagline:
+      "Baked fresh every morning with real butter, heritage flour, and zero shortcuts.",
     aboutHeading: "Small-batch baking since 2012",
     aboutText:
       "Every loaf, pastry, and celebration cake is handmade in our neighbourhood kitchen. Pre-order custom cakes directly on WhatsApp or stop by while the ovens are warm.",
@@ -23,7 +25,8 @@ export const demoSites: Record<BusinessCategory, DemoSiteData> = {
         subtitle:
           "Warm sourdough loaves, cardamom butter buns, and rich plum cakes made before sunrise.",
         ctaLabel: "Explore menu",
-        gradient: "linear-gradient(135deg, rgba(124,63,29,0.88), rgba(45,25,15,0.92))",
+        gradient:
+          "linear-gradient(135deg, rgba(124,63,29,0.88), rgba(45,25,15,0.92))",
       },
       {
         eyebrow: "Custom orders",
@@ -31,7 +34,8 @@ export const demoSites: Record<BusinessCategory, DemoSiteData> = {
         subtitle:
           "Birthdays, weddings, and weekend gatherings. Choose your flavour and pick up fresh.",
         ctaLabel: "View cakes",
-        gradient: "linear-gradient(135deg, rgba(217,79,130,0.88), rgba(110,36,68,0.9))",
+        gradient:
+          "linear-gradient(135deg, rgba(217,79,130,0.88), rgba(110,36,68,0.9))",
       },
       {
         eyebrow: "Weekend box",
@@ -39,7 +43,8 @@ export const demoSites: Record<BusinessCategory, DemoSiteData> = {
         subtitle:
           "Mix croissants, cinnamon rolls, and fruit tarts in a gift-ready box.",
         ctaLabel: "Order a box",
-        gradient: "linear-gradient(135deg, rgba(78,56,42,0.9), rgba(28,24,20,0.94))",
+        gradient:
+          "linear-gradient(135deg, rgba(78,56,42,0.9), rgba(28,24,20,0.94))",
       },
     ],
     catalogHeading: "Menu & Daily Bakes",
@@ -58,14 +63,16 @@ export const demoSites: Record<BusinessCategory, DemoSiteData> = {
         name: "Garlic Herb Focaccia",
         category: "Breads",
         price: "₹220",
-        description: "Olive oil flatbread topped with rosemary and roasted garlic.",
+        description:
+          "Olive oil flatbread topped with rosemary and roasted garlic.",
       },
       {
         id: "b3",
         name: "Cardamom Butter Buns",
         category: "Pastries",
         price: "₹140",
-        description: "Soft brioche spirals glazed with raw sugar and crushed spice.",
+        description:
+          "Soft brioche spirals glazed with raw sugar and crushed spice.",
         badge: "Fresh",
       },
       {
@@ -73,14 +80,16 @@ export const demoSites: Record<BusinessCategory, DemoSiteData> = {
         name: "Almond Croissant",
         category: "Pastries",
         price: "₹190",
-        description: "Flaky laminated pastry filled with toasted almond frangipane.",
+        description:
+          "Flaky laminated pastry filled with toasted almond frangipane.",
       },
       {
         id: "b5",
         name: "Classic Plum Cake",
         category: "Cakes",
         price: "₹650",
-        description: "Rich spiced fruit loaf steeped in citrus peel and warm honey.",
+        description:
+          "Rich spiced fruit loaf steeped in citrus peel and warm honey.",
         badge: "Bestseller",
       },
       {
@@ -88,7 +97,8 @@ export const demoSites: Record<BusinessCategory, DemoSiteData> = {
         name: "Belgian Chocolate Truffle",
         category: "Cakes",
         price: "₹1,200",
-        description: "Three-layer dark cocoa sponge finished with silky ganache.",
+        description:
+          "Three-layer dark cocoa sponge finished with silky ganache.",
       },
     ],
     highlights: [
@@ -108,7 +118,8 @@ export const demoSites: Record<BusinessCategory, DemoSiteData> = {
     category: "gym",
     businessName: "IronFit Gym",
     subdomain: "ironfit.elite.com",
-    tagline: "Strength equipment, guided classes, and coaching built around your schedule.",
+    tagline:
+      "Strength equipment, guided classes, and coaching built around your schedule.",
     aboutHeading: "Train with focus and real coaching",
     aboutText:
       "Whether you are stepping onto the floor for the first time or chasing a new personal best, our certified trainers and structured programs keep you progressing.",
@@ -125,7 +136,8 @@ export const demoSites: Record<BusinessCategory, DemoSiteData> = {
         subtitle:
           "Free weights, power racks, and coached small-group sessions six days a week.",
         ctaLabel: "View plans",
-        gradient: "linear-gradient(135deg, rgba(225,29,42,0.82), rgba(12,12,13,0.94))",
+        gradient:
+          "linear-gradient(135deg, rgba(225,29,42,0.82), rgba(12,12,13,0.94))",
       },
       {
         eyebrow: "7-day pass",
@@ -133,7 +145,8 @@ export const demoSites: Record<BusinessCategory, DemoSiteData> = {
         subtitle:
           "Meet a coach, tour the floor, and find the training rhythm that fits your goal.",
         ctaLabel: "Claim free trial",
-        gradient: "linear-gradient(135deg, rgba(35,55,20,0.92), rgba(14,18,23,0.95))",
+        gradient:
+          "linear-gradient(135deg, rgba(35,55,20,0.92), rgba(14,18,23,0.95))",
       },
       {
         eyebrow: "Mobility & Recovery",
@@ -141,7 +154,8 @@ export const demoSites: Record<BusinessCategory, DemoSiteData> = {
         subtitle:
           "Balanced breathwork, guided stretching, and calm evening classes included.",
         ctaLabel: "See schedule",
-        gradient: "linear-gradient(135deg, rgba(45,95,78,0.88), rgba(22,38,32,0.92))",
+        gradient:
+          "linear-gradient(135deg, rgba(45,95,78,0.88), rgba(22,38,32,0.92))",
       },
     ],
     catalogHeading: "Plans & Training Programs",
@@ -159,7 +173,8 @@ export const demoSites: Record<BusinessCategory, DemoSiteData> = {
         name: "Quarterly Pro",
         category: "Memberships",
         price: "₹6,500",
-        description: "Floor access plus unlimited group HIIT and mobility classes.",
+        description:
+          "Floor access plus unlimited group HIIT and mobility classes.",
         badge: "Popular",
       },
       {
@@ -174,7 +189,8 @@ export const demoSites: Record<BusinessCategory, DemoSiteData> = {
         name: "HIIT Conditioning",
         category: "Classes",
         price: "Included",
-        description: "45-minute metabolic circuit built for stamina and agility.",
+        description:
+          "45-minute metabolic circuit built for stamina and agility.",
         badge: "High Energy",
       },
       {
@@ -189,7 +205,8 @@ export const demoSites: Record<BusinessCategory, DemoSiteData> = {
         name: "Transformation Pack (12 Sessions)",
         category: "Coaching",
         price: "₹12,000",
-        description: "Dedicated trainer, nutrition check-ins, and monthly tracking.",
+        description:
+          "Dedicated trainer, nutrition check-ins, and monthly tracking.",
         badge: "Best Value",
       },
     ],
@@ -210,7 +227,8 @@ export const demoSites: Record<BusinessCategory, DemoSiteData> = {
     category: "salon",
     businessName: "Lumi Salon",
     subdomain: "lumi.elite.com",
-    tagline: "Thoughtful hair, skin, and grooming rituals in a calm studio setting.",
+    tagline:
+      "Thoughtful hair, skin, and grooming rituals in a calm studio setting.",
     aboutHeading: "Craft, care, and unhurried appointments",
     aboutText:
       "Our senior stylists combine clean products with tailored consultations so every visit leaves you feeling rested, polished, and completely yourself.",
@@ -227,7 +245,8 @@ export const demoSites: Record<BusinessCategory, DemoSiteData> = {
         subtitle:
           "Bespoke consultations with senior stylists using gentle botanical formulas.",
         ctaLabel: "View services",
-        gradient: "linear-gradient(135deg, rgba(64,46,24,0.9), rgba(14,12,10,0.94))",
+        gradient:
+          "linear-gradient(135deg, rgba(64,46,24,0.9), rgba(14,12,10,0.94))",
       },
       {
         eyebrow: "Bridal & Events",
@@ -235,7 +254,8 @@ export const demoSites: Record<BusinessCategory, DemoSiteData> = {
         subtitle:
           "Trial sessions, luminous makeup, and private suite bookings available.",
         ctaLabel: "Book consultation",
-        gradient: "linear-gradient(135deg, rgba(154,59,97,0.88), rgba(66,28,45,0.92))",
+        gradient:
+          "linear-gradient(135deg, rgba(154,59,97,0.88), rgba(66,28,45,0.92))",
       },
       {
         eyebrow: "Skin Rituals",
@@ -243,7 +263,8 @@ export const demoSites: Record<BusinessCategory, DemoSiteData> = {
         subtitle:
           "Hydrating facials, scalp therapy, and restorative weekend treatments.",
         ctaLabel: "Explore menu",
-        gradient: "linear-gradient(135deg, rgba(45,50,58,0.92), rgba(20,23,28,0.95))",
+        gradient:
+          "linear-gradient(135deg, rgba(45,50,58,0.92), rgba(20,23,28,0.95))",
       },
     ],
     catalogHeading: "Services & Rituals",
@@ -254,7 +275,8 @@ export const demoSites: Record<BusinessCategory, DemoSiteData> = {
         name: "Signature Haircut & Style",
         category: "Hair",
         price: "₹950",
-        description: "Consultation, soothing wash, precision cut, and blowout.",
+        description:
+          "Consultation, soothing wash, precision cut, and blowout.",
         badge: "Popular",
       },
       {
@@ -269,7 +291,8 @@ export const demoSites: Record<BusinessCategory, DemoSiteData> = {
         name: "Hydra Glow Facial",
         category: "Skin",
         price: "₹2,200",
-        description: "Deep cleanse, gentle exfoliation, and botanical hydration mask.",
+        description:
+          "Deep cleanse, gentle exfoliation, and botanical hydration mask.",
         badge: "Guest Favourite",
       },
       {
@@ -277,7 +300,8 @@ export const demoSites: Record<BusinessCategory, DemoSiteData> = {
         name: "Calming Scalp Therapy",
         category: "Skin",
         price: "₹1,400",
-        description: "Warm oil massage, steam infusion, and tension-relief ritual.",
+        description:
+          "Warm oil massage, steam infusion, and tension-relief ritual.",
       },
       {
         id: "s5",

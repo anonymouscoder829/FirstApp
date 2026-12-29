@@ -1,4 +1,4 @@
-import type { TemplateConfig } from "../types";
+import type { TemplateConfig } from "@/types/template";
 
 export const ironTemplate: TemplateConfig = {
   slug: "iron",
@@ -29,5 +29,6 @@ export const ironTemplate: TemplateConfig = {
     border: "#2a2a30",
     heroBg: "#180a0c",
     heroText: "#ffffff",
+    heroBorder: "rgba(255, 255, 255, 0.18)",
   },
 };

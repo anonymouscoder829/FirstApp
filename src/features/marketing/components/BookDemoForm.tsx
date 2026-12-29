@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from "react";
 
-export default function BookDemoForm() {
+export function BookDemoForm() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [businessType, setBusinessType] = useState("Bakery");
@@ -17,7 +17,10 @@ export default function BookDemoForm() {
   return (
     <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="demo-name" className="text-[0.78rem] font-medium text-[#cdd2dc]">
+        <label
+          htmlFor="demo-name"
+          className="text-[0.78rem] font-medium text-[#cdd2dc]"
+        >
           Your name
         </label>
         <input
@@ -35,7 +38,10 @@ export default function BookDemoForm() {
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="demo-phone" className="text-[0.78rem] font-medium text-[#cdd2dc]">
+        <label
+          htmlFor="demo-phone"
+          className="text-[0.78rem] font-medium text-[#cdd2dc]"
+        >
           Phone number
         </label>
         <input
@@ -53,7 +59,10 @@ export default function BookDemoForm() {
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="demo-type" className="text-[0.78rem] font-medium text-[#cdd2dc]">
+        <label
+          htmlFor="demo-type"
+          className="text-[0.78rem] font-medium text-[#cdd2dc]"
+        >
           Business type
         </label>
         <div className="relative">
@@ -97,7 +106,10 @@ export default function BookDemoForm() {
       </button>
 
       {submitted && (
-        <p className="mt-1 text-[0.82rem] leading-snug text-[#e5b84b]" role="status">
+        <p
+          className="mt-1 text-[0.82rem] leading-snug text-[#e5b84b]"
+          role="status"
+        >
           Thanks, {name.trim()}. We&apos;ll call you back at {phone.trim()} about
           your {businessType.toLowerCase()} website.
         </p>

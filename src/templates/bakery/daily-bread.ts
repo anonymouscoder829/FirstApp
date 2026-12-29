@@ -1,4 +1,4 @@
-import type { TemplateConfig } from "../types";
+import type { TemplateConfig } from "@/types/template";
 
 export const dailyBreadTemplate: TemplateConfig = {
   slug: "daily-bread",
@@ -29,5 +29,6 @@ export const dailyBreadTemplate: TemplateConfig = {
     border: "#ddd9ce",
     heroBg: "#24211d",
     heroText: "#f7f6f2",
+    heroBorder: "rgba(255, 255, 255, 0.16)",
   },
 };

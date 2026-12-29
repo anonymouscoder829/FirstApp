@@ -1,16 +1,8 @@
-// TEMPORARY PREVIEW ROUTE — remove when real tenant routing is connected.
+// Temporary preview gallery — delete src/app/preview and src/data/mocks once tenant routing is live.
 import Link from "next/link";
-import { templatesByCategory, type BusinessCategory } from "@/templates";
+import { categoryLabels, categoryOrder, templatesByCategory } from "@/templates";
 
-const categoryTitles: Record<BusinessCategory, string> = {
-  bakery: "Bakery",
-  gym: "Gym",
-  salon: "Salon",
-};
-
-const categoryOrder: BusinessCategory[] = ["bakery", "gym", "salon"];
-
-export default function TemplatePreviewIndex() {
+export default function TemplatePreviewIndexPage() {
   return (
     <main className="min-h-screen bg-[#f4f5f7] px-8 pb-[4.5rem] pt-12 text-[#111319]">
       <div className="mx-auto max-w-[1120px]">
@@ -37,7 +29,7 @@ export default function TemplatePreviewIndex() {
           {categoryOrder.map((category) => (
             <section key={category}>
               <h2 className="mb-4 text-[1.25rem] font-bold">
-                {categoryTitles[category]}
+                {categoryLabels[category]}
               </h2>
 
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
@@ -70,16 +62,18 @@ export default function TemplatePreviewIndex() {
                     </div>
 
                     <div className="mt-auto flex flex-wrap gap-[0.45rem]">
-                      {[tpl.layout.navbar, tpl.layout.hero, tpl.layout.catalog].map(
-                        (tag) => (
-                          <span
-                            key={tag}
-                            className="rounded bg-[#f0f2f5] px-[0.55rem] py-[0.2rem] text-[0.72rem] font-semibold text-[#2c3340]"
-                          >
-                            {tag}
-                          </span>
-                        )
-                      )}
+                      {[
+                        tpl.layout.navbar,
+                        tpl.layout.hero,
+                        tpl.layout.catalog,
+                      ].map((tag) => (
+                        <span
+                          key={tag}
+                          className="rounded bg-[#f0f2f5] px-[0.55rem] py-[0.2rem] text-[0.72rem] font-semibold text-[#2c3340]"
+                        >
+                          {tag}
+                        </span>
+                      ))}
                     </div>
                   </Link>
                 ))}

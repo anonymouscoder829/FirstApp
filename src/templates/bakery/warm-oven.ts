@@ -1,4 +1,4 @@
-import type { TemplateConfig } from "../types";
+import type { TemplateConfig } from "@/types/template";
 
 export const warmOvenTemplate: TemplateConfig = {
   slug: "warm-oven",
@@ -29,5 +29,6 @@ export const warmOvenTemplate: TemplateConfig = {
     border: "#e3d1b8",
     heroBg: "#4a2c1d",
     heroText: "#fbf5ec",
+    heroBorder: "rgba(255, 255, 255, 0.2)",
   },
 };

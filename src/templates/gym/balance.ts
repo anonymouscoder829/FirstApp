@@ -1,4 +1,4 @@
-import type { TemplateConfig } from "../types";
+import type { TemplateConfig } from "@/types/template";
 
 export const balanceTemplate: TemplateConfig = {
   slug: "balance",
@@ -29,5 +29,6 @@ export const balanceTemplate: TemplateConfig = {
     border: "#d5e2da",
     heroBg: "#dce8e0",
     heroText: "#1d2d27",
+    heroBorder: "rgba(29, 45, 39, 0.16)",
   },
 };

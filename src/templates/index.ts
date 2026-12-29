@@ -1,4 +1,4 @@
-import type { BusinessCategory, TemplateConfig } from "./types";
+import type { BusinessCategory, TemplateConfig } from "@/types/template";
 import { warmOvenTemplate } from "./bakery/warm-oven";
 import { sweetStudioTemplate } from "./bakery/sweet-studio";
 import { dailyBreadTemplate } from "./bakery/daily-bread";
@@ -8,8 +8,6 @@ import { balanceTemplate } from "./gym/balance";
 import { luxeTemplate } from "./salon/luxe";
 import { bloomTemplate } from "./salon/bloom";
 import { sharpTemplate } from "./salon/sharp";
-
-export * from "./types";
 
 export const templates: TemplateConfig[] = [
   warmOvenTemplate,
@@ -28,6 +26,14 @@ export const templatesByCategory: Record<BusinessCategory, TemplateConfig[]> = {
   gym: [ironTemplate, pulseTemplate, balanceTemplate],
   salon: [luxeTemplate, bloomTemplate, sharpTemplate],
 };
+
+export const categoryLabels: Record<BusinessCategory, string> = {
+  bakery: "Bakery",
+  gym: "Gym",
+  salon: "Salon",
+};
+
+export const categoryOrder: BusinessCategory[] = ["bakery", "gym", "salon"];
 
 export function getTemplate(
   category: string,

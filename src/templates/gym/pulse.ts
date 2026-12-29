@@ -1,4 +1,4 @@
-import type { TemplateConfig } from "../types";
+import type { TemplateConfig } from "@/types/template";
 
 export const pulseTemplate: TemplateConfig = {
   slug: "pulse",
@@ -29,5 +29,6 @@ export const pulseTemplate: TemplateConfig = {
     border: "#283240",
     heroBg: "#121a14",
     heroText: "#f2f5f7",
+    heroBorder: "rgba(255, 255, 255, 0.16)",
   },
 };

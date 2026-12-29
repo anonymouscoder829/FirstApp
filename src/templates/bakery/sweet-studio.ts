@@ -1,4 +1,4 @@
-import type { TemplateConfig } from "../types";
+import type { TemplateConfig } from "@/types/template";
 
 export const sweetStudioTemplate: TemplateConfig = {
   slug: "sweet-studio",
@@ -29,5 +29,6 @@ export const sweetStudioTemplate: TemplateConfig = {
     border: "#f6cddc",
     heroBg: "#f9c5d8",
     heroText: "#4e2234",
+    heroBorder: "rgba(78, 34, 52, 0.16)",
   },
 };

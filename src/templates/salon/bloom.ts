@@ -1,4 +1,4 @@
-import type { TemplateConfig } from "../types";
+import type { TemplateConfig } from "@/types/template";
 
 export const bloomTemplate: TemplateConfig = {
   slug: "bloom",
@@ -29,5 +29,6 @@ export const bloomTemplate: TemplateConfig = {
     border: "#f0d4dc",
     heroBg: "#f5dce4",
     heroText: "#351b26",
+    heroBorder: "rgba(53, 27, 38, 0.15)",
   },
 };

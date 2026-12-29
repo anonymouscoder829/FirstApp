@@ -1,4 +1,4 @@
-import type { TemplateConfig } from "../types";
+import type { TemplateConfig } from "@/types/template";
 
 export const sharpTemplate: TemplateConfig = {
   slug: "sharp",
@@ -29,5 +29,6 @@ export const sharpTemplate: TemplateConfig = {
     border: "#dcdfe5",
     heroBg: "#1f232a",
     heroText: "#ffffff",
+    heroBorder: "rgba(255, 255, 255, 0.18)",
   },
 };

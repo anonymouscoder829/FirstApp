@@ -1,4 +1,4 @@
-import type { TemplateConfig } from "../types";
+import type { TemplateConfig } from "@/types/template";
 
 export const luxeTemplate: TemplateConfig = {
   slug: "luxe",
@@ -29,5 +29,6 @@ export const luxeTemplate: TemplateConfig = {
     border: "#30281e",
     heroBg: "#17120c",
     heroText: "#f7f3ea",
+    heroBorder: "rgba(255, 255, 255, 0.18)",
   },
 };
