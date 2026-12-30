@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { ApiClientError, apiRequest } from "@/lib/api/client";
 import type { BusinessCategory } from "@/types/template";
 import { useDemoSelection } from "./DemoSelectionContext";
 
@@ -23,6 +24,8 @@ export function BookDemoForm() {
   const [phone, setPhone] = useState("");
   const [businessName, setBusinessName] = useState("");
   const [businessType, setBusinessType] = useState("Bakery");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => {
@@ -34,10 +37,36 @@ export function BookDemoForm() {
     }
   }, [bookedTheme, preferredBusinessType]);
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!name.trim() || !phone.trim()) return;
-    setSubmitted(true);
+    if (!name.trim() || !phone.trim() || submitting) return;
+    setError(null);
+    setSubmitting(true);
+
+    try {
+      await apiRequest("/api/public/leads", {
+        method: "POST",
+        body: JSON.stringify({
+          name: name.trim(),
+          phone: phone.trim(),
+          businessName: businessName.trim(),
+          businessTypeKey: businessType.toLowerCase(),
+          selectedThemeKey: bookedTheme
+            ? `${bookedTheme.template.category}/${bookedTheme.template.slug}`
+            : null,
+          selectedPlanTier: bookedPlan?.name.toLowerCase() ?? null,
+        }),
+      });
+      setSubmitted(true);
+    } catch (err) {
+      setError(
+        err instanceof ApiClientError
+          ? err.message
+          : "Could not submit your request. Please try again."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   function handleReset() {
@@ -241,11 +270,21 @@ export function BookDemoForm() {
         </div>
       </div>
 
+      {error && (
+        <p
+          role="alert"
+          className="rounded-md border border-[#fecaca] bg-[#fef2f2] px-3 py-2 text-[12.5px] text-[#b91c1c]"
+        >
+          {error}
+        </p>
+      )}
+
       <button
         type="submit"
-        className="mt-1 inline-flex h-10 w-full cursor-pointer items-center justify-center rounded-md bg-[#111827] px-5 text-[13.5px] font-medium text-white transition-colors hover:bg-[#1f2937]"
+        disabled={submitting}
+        className="mt-1 inline-flex h-10 w-full cursor-pointer items-center justify-center rounded-md bg-[#111827] px-5 text-[13.5px] font-medium text-white transition-colors hover:bg-[#1f2937] disabled:cursor-not-allowed disabled:opacity-60"
       >
-        Request a callback
+        {submitting ? "Submitting…" : "Request a callback"}
       </button>
 
       <p className="text-center text-[12px] text-[#6b7280]">

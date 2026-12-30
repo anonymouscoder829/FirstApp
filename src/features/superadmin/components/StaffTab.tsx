@@ -24,15 +24,23 @@ export function StaffTab() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<AdminRole>("support");
+  const [issuedCreds, setIssuedCreds] = useState<{
+    email: string;
+    password: string;
+  } | null>(null);
 
-  function handleAdd(e: FormEvent<HTMLFormElement>) {
+  async function handleAdd(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!isSuperuser || !name.trim() || !email.trim()) return;
-    addStaffMember(name, email, role);
-    setName("");
-    setEmail("");
-    setRole("support");
-    setShowAddForm(false);
+    const createdEmail = email.trim().toLowerCase();
+    const res = await addStaffMember(name, email, role);
+    if (res) {
+      setIssuedCreds({ email: createdEmail, password: res.temporaryPassword });
+      setName("");
+      setEmail("");
+      setRole("support");
+      setShowAddForm(false);
+    }
   }
 
   return (
@@ -59,6 +67,26 @@ export function StaffTab() {
             </button>
           )}
         </div>
+
+        {issuedCreds && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#abefc6] bg-[#ecfdf3] px-5 py-3 text-[12.5px] text-[#065f46]">
+            <div>
+              <p className="font-medium">
+                Staff account created — share this one-time password securely:
+              </p>
+              <p className="mt-0.5 font-mono text-[12px]">
+                {issuedCreds.email} · {issuedCreds.password}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIssuedCreds(null)}
+              className="cursor-pointer rounded border border-[#abefc6] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[#065f46]"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         {showAddForm && isSuperuser && (
           <form

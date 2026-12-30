@@ -5,10 +5,6 @@ import { cn } from "@/lib/cn";
 import { getThemePreviewPath } from "@/lib/preview";
 import { categoryLabels, templates } from "@/templates";
 import { useSuperadmin } from "../context/SuperadminContext";
-import {
-  businessTypeEngineMaps,
-  featureCatalog,
-} from "../data/mock-superadmin";
 import type { PlanTier } from "../types";
 import { ToggleSwitch } from "./StatusBadge";
 
@@ -70,7 +66,7 @@ export function CatalogFlagsTab() {
               <thead>
                 <tr className="border-b border-[#eceef2] bg-[#fafbfc] text-[11.5px] font-medium text-[#6b7280]">
                   <th className="py-2.5 pl-5 pr-4 font-medium">Engine</th>
-                  {businessTypeEngineMaps.map((bt) => (
+                  {state.businessTypes.map((bt) => (
                     <th key={bt.key} className="px-4 py-2.5 font-medium">
                       <span className="text-[#111827]">{bt.name}</span>
                       <span className="ml-2 font-mono text-[10.5px] text-[#868c98]">
@@ -99,7 +95,7 @@ export function CatalogFlagsTab() {
                     <td className="py-3 pl-5 pr-4 font-medium text-[#525866]">
                       {label}
                     </td>
-                    {businessTypeEngineMaps.map((bt) => (
+                    {state.businessTypes.map((bt) => (
                       <td key={bt.key} className="px-4 py-3 text-[#111827]">
                         {bt.labels[key]}
                       </td>
@@ -110,7 +106,7 @@ export function CatalogFlagsTab() {
                   <td className="py-3 pl-5 pr-4 font-medium text-[#525866]">
                     Primary CTA
                   </td>
-                  {businessTypeEngineMaps.map((bt) => (
+                  {state.businessTypes.map((bt) => (
                     <td
                       key={bt.key}
                       className="px-4 py-3 font-medium text-[#111827]"
@@ -234,7 +230,7 @@ export function CatalogFlagsTab() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#f1f3f5] text-[13px]">
-                {featureCatalog.map((feature) => (
+                {state.features.map((feature) => (
                   <tr key={feature.key} className="hover:bg-[#f9fafb]">
                     <td className="py-3 pl-5 pr-4">
                       <p className="font-medium text-[#111827]">

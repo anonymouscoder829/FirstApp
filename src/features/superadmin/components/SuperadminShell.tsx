@@ -255,13 +255,13 @@ export function SuperadminShell({
           )}
 
           <div className="flex items-center justify-between border-t border-[#f3f4f6] px-1.5 pt-2 text-[11px] text-[#868c98]">
-            <span>Local demo data</span>
+            <span>Live database</span>
             <button
               type="button"
               onClick={resetDemoData}
               className="cursor-pointer font-medium text-[#525866] hover:text-[#111827] hover:underline"
             >
-              Reset
+              Refresh
             </button>
           </div>
         </div>

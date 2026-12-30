@@ -5,40 +5,28 @@ import Link from "next/link";
 import { siteConfig } from "@/config/site";
 import { useSuperadmin } from "../context/SuperadminContext";
 
-const DEMO_ACCOUNTS = [
-  {
-    label: "Superuser",
-    email: "owner@elite.local",
-    password: "Elite@2026",
-  },
-  {
-    label: "Support staff",
-    email: "support@elite.local",
-    password: "Support@1",
-  },
-];
-
 export function SuperadminLogin() {
   const { login } = useSuperadmin();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [showDemo, setShowDemo] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (submitting) return;
     setError(null);
-    const result = login(email, password);
-    if (!result.ok) {
-      setError(result.error);
-    }
-  }
+    setSubmitting(true);
 
-  function autofill(acc: (typeof DEMO_ACCOUNTS)[number]) {
-    setEmail(acc.email);
-    setPassword(acc.password);
-    setError(null);
+    try {
+      const result = await login(email, password);
+      if (!result.ok) {
+        setError(result.error);
+      }
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -128,52 +116,19 @@ export function SuperadminLogin() {
 
             <button
               type="submit"
-              className="mt-1 inline-flex h-9 w-full cursor-pointer items-center justify-center rounded-md bg-[#111827] px-4 text-[13.5px] font-medium text-white transition-colors hover:bg-[#1f2937] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111827]"
+              disabled={submitting}
+              className="mt-1 inline-flex h-9 w-full cursor-pointer items-center justify-center rounded-md bg-[#111827] px-4 text-[13.5px] font-medium text-white transition-colors hover:bg-[#1f2937] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111827] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Continue
+              {submitting ? "Signing in…" : "Continue"}
             </button>
           </form>
         </div>
 
-        {/* Quiet collapsible demo access note */}
-        <div className="mt-4 rounded-lg border border-[#e5e7eb] bg-white/70 px-4 py-3">
-          <button
-            type="button"
-            onClick={() => setShowDemo((prev) => !prev)}
-            aria-expanded={showDemo}
-            className="flex w-full cursor-pointer items-center justify-between text-[12px] font-medium text-[#6b7280] hover:text-[#111827]"
-          >
-            <span>Local demo credentials</span>
-            <span>{showDemo ? "Hide" : "Show"}</span>
-          </button>
+        <p className="mt-4 text-center text-[12px] text-[#6b7280]">
+          Restricted to authorized {siteConfig.name} superuser and support accounts.
+        </p>
 
-          {showDemo && (
-            <div className="mt-2.5 flex flex-col divide-y divide-[#f3f4f6] border-t border-[#f3f4f6] pt-2">
-              {DEMO_ACCOUNTS.map((acc) => (
-                <button
-                  key={acc.email}
-                  type="button"
-                  onClick={() => autofill(acc)}
-                  className="flex cursor-pointer items-center justify-between gap-2 py-2 text-left transition-colors hover:text-[#111827]"
-                >
-                  <div className="min-w-0">
-                    <p className="text-[12px] font-medium text-[#111827]">
-                      {acc.label}
-                    </p>
-                    <p className="truncate font-mono text-[11px] text-[#6b7280]">
-                      {acc.email} / {acc.password}
-                    </p>
-                  </div>
-                  <span className="shrink-0 text-[11.5px] font-medium text-[#4b5563] underline underline-offset-2">
-                    Fill
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <p className="mt-6 text-center text-[12px] text-[#6b7280]">
+        <p className="mt-5 text-center text-[12px] text-[#6b7280]">
           <Link href="/" className="transition-colors hover:text-[#111827]">
             ← Back to {siteConfig.name}
           </Link>

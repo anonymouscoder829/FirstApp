@@ -5,7 +5,6 @@ import { cn } from "@/lib/cn";
 import { getThemePreviewPath } from "@/lib/preview";
 import { categoryLabels, getTemplate } from "@/templates";
 import { useSuperadmin } from "../context/SuperadminContext";
-import { featureCatalog } from "../data/mock-superadmin";
 import {
   formatInr,
   formatRelativeTime,
@@ -107,9 +106,14 @@ export function TenantDetailDrawer({
     [state.auditLog, tenant.id]
   );
 
-  function handleImpersonate(targetUrl: string, defaultReason: string) {
-    impersonateTenant(tenant, impersonateReason.trim() || defaultReason);
-    window.open(targetUrl, "_blank", "noopener,noreferrer");
+  async function handleImpersonate(fallbackUrl: string, defaultReason: string) {
+    const auditedUrl = await impersonateTenant(
+      tenant,
+      impersonateReason.trim() || defaultReason
+    );
+    if (!auditedUrl) return;
+    const isPreview = fallbackUrl.startsWith("/preview/");
+    window.open(isPreview ? fallbackUrl : auditedUrl, "_blank", "noopener,noreferrer");
     setImpersonateReason("");
   }
 
@@ -600,7 +604,7 @@ export function TenantDetailDrawer({
               </p>
 
               <div className="divide-y divide-[#f1f3f5] rounded-lg border border-[#e6e8ec]">
-                {featureCatalog.map((feature) => {
+                {state.features.map((feature) => {
                   const tierDefault = Boolean(
                     state.tierFeatures[tenant.planTier]?.[feature.key]
                   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { ApiClientError, apiRequest } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { getThemePreviewPath } from "@/lib/preview";
 import {
@@ -11,10 +12,8 @@ import {
 } from "@/templates";
 import type { BusinessCategory } from "@/types/template";
 import { useSuperadmin } from "../context/SuperadminContext";
-import { featureCatalog } from "../data/mock-superadmin";
 import {
   buildWhatsAppWelcomeMessage,
-  generateTempPassword,
   validatePassword,
 } from "../lib/credentials";
 import { formatShortDate } from "../lib/format";
@@ -24,6 +23,7 @@ import {
   sanitizeDomainInput,
   suggestDomainFromBusinessName,
   validateSubdomain,
+  type SubdomainValidationResult,
 } from "../lib/subdomain";
 import type { PlanTier, TenantRecord } from "../types";
 
@@ -135,6 +135,8 @@ export function CreateTenantDrawer({
 
   // Validation / submission state
   const [checkingDomain, setCheckingDomain] = useState(false);
+  const [serverDomainResult, setServerDomainResult] =
+    useState<SubdomainValidationResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [created, setCreated] = useState<CreatedResult | null>(null);
@@ -189,27 +191,63 @@ export function CreateTenantDrawer({
   });
 
   useEffect(() => {
-    if (!domainName.trim()) {
+    const clean = domainName.trim().toLowerCase();
+    if (!clean) {
       setCheckingDomain(false);
+      setServerDomainResult(null);
       return;
     }
+
+    const localCheck = validateSubdomain(clean, existingSubdomains);
+    if (localCheck.status !== "available") {
+      setCheckingDomain(false);
+      setServerDomainResult(localCheck);
+      return;
+    }
+
+    let cancelled = false;
     setCheckingDomain(true);
-    const timer = window.setTimeout(() => setCheckingDomain(false), 260);
-    return () => window.clearTimeout(timer);
-  }, [domainName]);
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await apiRequest<{
+          slug: string;
+          status: SubdomainValidationResult["status"];
+          message: string;
+        }>(`/api/admin/subdomains/check?slug=${encodeURIComponent(clean)}`);
+        if (!cancelled) {
+          setServerDomainResult({
+            status: res.data.status,
+            message: res.data.message,
+          });
+        }
+      } catch {
+        if (!cancelled) {
+          setServerDomainResult(localCheck);
+        }
+      } finally {
+        if (!cancelled) setCheckingDomain(false);
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [domainName, existingSubdomains]);
 
   const domainValidation = useMemo(
-    () => validateSubdomain(domainName, existingSubdomains),
-    [domainName, existingSubdomains]
+    () =>
+      serverDomainResult ?? validateSubdomain(domainName, existingSubdomains),
+    [domainName, existingSubdomains, serverDomainResult]
   );
 
   const availableThemes = templatesByCategory[businessType];
   const tierFeaturesEnabled = useMemo(
     () =>
-      featureCatalog.filter((f) =>
+      state.features.filter((f) =>
         Boolean(state.tierFeatures[planTier]?.[f.key])
       ),
-    [planTier, state.tierFeatures]
+    [planTier, state.features, state.tierFeatures]
   );
 
   const previewUrls = domainName.trim() ? getTenantUrls(domainName) : null;
@@ -247,8 +285,9 @@ export function CreateTenantDrawer({
     setExpiryDate(futureDateStr(nextStatus === "trial" ? 14 : 30));
   }
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (submitting) return;
     setFormError(null);
 
     if (!businessName.trim()) {
@@ -292,11 +331,8 @@ export function CreateTenantDrawer({
     }
 
     setSubmitting(true);
-    const issuedPassword =
-      credentialMode === "auto" ? generateTempPassword(10) : manualPassword;
-
-    window.setTimeout(() => {
-      const newTenant = createTenant({
+    try {
+      const result = await createTenant({
         businessName: businessName.trim(),
         subdomain: domainName.trim().toLowerCase(),
         ownerName: ownerName.trim(),
@@ -309,14 +345,22 @@ export function CreateTenantDrawer({
         expiryDate,
         internalNotes,
         credentialMode,
+        manualPassword: credentialMode === "manual" ? manualPassword : null,
       });
 
       setCreated({
-        tenant: newTenant,
-        oneTimePassword: issuedPassword,
+        tenant: result.tenant,
+        oneTimePassword: result.credentials.temporaryPassword,
       });
+    } catch (err) {
+      setFormError(
+        err instanceof ApiClientError
+          ? err.message
+          : "Failed to provision tenant. Please try again."
+      );
+    } finally {
       setSubmitting(false);
-    }, 280);
+    }
   }
 
   async function handleCopyWhatsApp(welcomeMsg: string) {

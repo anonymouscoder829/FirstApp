@@ -41,7 +41,7 @@ export function MarkPaidModal({ tenant, onClose }: MarkPaidModalProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const numeric = Number(amount);
     if (!Number.isFinite(numeric) || numeric <= 0) return;
@@ -50,7 +50,7 @@ export function MarkPaidModal({ tenant, onClose }: MarkPaidModalProps) {
       DURATION_OPTIONS.find((opt) => opt.days === extendDays)?.label ??
       `${extendDays} days`;
 
-    recordPayment({
+    await recordPayment({
       tenantId: tenant.id,
       amount: numeric,
       mode,

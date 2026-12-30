@@ -3,7 +3,7 @@ import type { BusinessCategory } from "@/types/template";
 export type AdminRole = "superuser" | "support";
 export type TenantStatus = "trial" | "active" | "inactive";
 export type PlanTier = "normal" | "pro" | "super";
-export type PaymentMode = "UPI" | "Bank transfer" | "Cash" | "Card";
+export type PaymentMode = "UPI" | "Bank transfer" | "Cash" | "Card" | "Other";
 
 export type SuperadminTab =
   | "overview"
@@ -17,7 +17,6 @@ export interface AdminUser {
   id: string;
   name: string;
   email: string;
-  password: string; // Temporary dummy password only — remove when real auth is wired.
   role: AdminRole;
   active: boolean;
   lastLoginAt: string;
@@ -132,6 +131,8 @@ export interface SuperadminState {
   tenants: TenantRecord[];
   payments: PaymentRecord[];
   staff: AdminUser[];
+  features: FeatureFlag[];
+  businessTypes: BusinessTypeEngineMap[];
   tierFeatures: TierFeatureMatrix;
   auditLog: AuditLogEntry[];
 }
