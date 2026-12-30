@@ -4,20 +4,23 @@ import { FormEvent, useState } from "react";
 import { useTenantAdmin } from "../context/TenantAdminContext";
 import { AdminButton, inputCls, labelCls } from "./ui";
 
-export function ForcePasswordModal() {
-  const { updateWorkspace } = useTenantAdmin();
+export function ForcePasswordModal({ standalone = false }: { standalone?: boolean }) {
+  const { changePassword, logout } = useTenantAdmin();
   const [nextPw, setNextPw] = useState("");
   const [confirmPw, setConfirmPw] = useState("");
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (saving) return;
+
     if (nextPw.length < 8) {
-      setError("Use at least 8 characters with uppercase, lowercase and a number.");
+      setError("Use at least 8 characters with letters and a number.");
       return;
     }
-    if (!/[A-Z]/.test(nextPw) || !/[a-z]/.test(nextPw) || !/[0-9]/.test(nextPw)) {
-      setError("Include at least one uppercase letter, lowercase letter and number.");
+    if (!/[A-Za-z]/.test(nextPw) || !/[0-9]/.test(nextPw)) {
+      setError("Include at least one letter and one number.");
       return;
     }
     if (nextPw !== confirmPw) {
@@ -25,10 +28,14 @@ export function ForcePasswordModal() {
       return;
     }
 
-    updateWorkspace(
-      (prev) => ({ ...prev, mustChangePassword: false }),
-      "Your password has been updated"
-    );
+    setError(null);
+    setSaving(true);
+    try {
+      const res = await changePassword(nextPw);
+      if (!res.ok) setError(res.error);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -55,7 +62,7 @@ export function ForcePasswordModal() {
               id="fp-new"
               type="password"
               required
-              placeholder="Min 8 chars, upper, lower & number"
+              placeholder="Min 8 chars, letters & number"
               value={nextPw}
               onChange={(e) => {
                 setNextPw(e.target.value);
@@ -89,10 +96,22 @@ export function ForcePasswordModal() {
             </p>
           )}
 
-          <AdminButton type="submit" className="mt-1 w-full">
-            Save password &amp; continue
+          <AdminButton type="submit" disabled={saving} className="mt-1 w-full">
+            {saving ? "Saving…" : "Save password & continue"}
           </AdminButton>
         </form>
+
+        {standalone && (
+          <div className="mt-4 text-center">
+            <button
+              type="button"
+              onClick={() => void logout()}
+              className="cursor-pointer text-[12.5px] font-medium text-[var(--adm-muted)] hover:text-[var(--adm-text)] hover:underline"
+            >
+              Sign out &amp; use a different account
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

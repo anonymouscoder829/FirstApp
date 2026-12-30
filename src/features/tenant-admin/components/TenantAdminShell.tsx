@@ -1,119 +1,74 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { cn } from "@/lib/cn";
-import { getThemePreviewPath } from "@/lib/preview";
+import { getDisplayTenantDomain } from "@/lib/tenant/url";
 import { useTenantAdmin } from "../context/TenantAdminContext";
 import { buildAdminThemeVars } from "../lib/admin-theme";
 import { businessLabels } from "../lib/labels";
 import type { TenantAdminTab } from "../types";
 import { ForcePasswordModal } from "./ForcePasswordModal";
-import { ThemePreviewBar } from "./ThemePreviewBar";
+import { StatusPill, SubTabs } from "./ui";
 
-function TabIcon({ id }: { id: TenantAdminTab }) {
-  const cls = "h-[18px] w-[18px] shrink-0";
+type HubId = "home" | "inbox" | "daily" | "catalog" | "builder" | "settings";
+
+interface HubItemDef {
+  id: TenantAdminTab;
+  label: string;
+}
+
+interface HubDef {
+  id: HubId;
+  label: string;
+  items: HubItemDef[];
+  badge?: number;
+}
+
+function HubIcon({ id }: { id: HubId }) {
+  const cls = "h-[17px] w-[17px] shrink-0";
   switch (id) {
-    case "dashboard":
+    case "home":
       return (
-        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
           <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />
         </svg>
       );
-    case "requests":
+    case "inbox":
       return (
-        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M22 12h-6l-2 3h-4l-2-3H2" />
+          <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
         </svg>
       );
-    case "highlights":
+    case "daily":
       return (
-        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
           <path d="M12 2l2.4 7.4H22l-6 4.4 2.3 7.2L12 16.6 5.7 21l2.3-7.2-6-4.4h7.6z" />
         </svg>
       );
-    case "catalogue":
+    case "catalog":
       return (
-        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-          <line x1="8" x2="21" y1="6" y2="6" />
-          <line x1="8" x2="21" y1="12" y2="12" />
-          <line x1="8" x2="21" y1="18" y2="18" />
-          <line x1="3" x2="3.01" y1="6" y2="6" />
-          <line x1="3" x2="3.01" y1="12" y2="12" />
-          <line x1="3" x2="3.01" y1="18" y2="18" />
+        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+          <rect width="7" height="7" x="3" y="3" rx="1" />
+          <rect width="7" height="7" x="14" y="3" rx="1" />
+          <rect width="7" height="7" x="14" y="14" rx="1" />
+          <rect width="7" height="7" x="3" y="14" rx="1" />
         </svg>
       );
-    case "schedule":
+    case "builder":
       return (
-        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="12" cy="12" r="10" />
-          <polyline points="12 6 12 12 16 14" />
-        </svg>
-      );
-    case "slideshow":
-      return (
-        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-          <rect width="18" height="12" x="3" y="6" rx="2" />
-          <path d="M7 20h10" />
-        </svg>
-      );
-    case "gallery":
-      return (
-        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
           <rect width="18" height="18" x="3" y="3" rx="2" />
-          <circle cx="9" cy="9" r="2" />
-          <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+          <path d="M3 9h18" />
+          <path d="M9 21V9" />
         </svg>
       );
-    case "sections":
+    case "settings":
       return (
-        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-          <rect width="18" height="5" x="3" y="3" rx="1" />
-          <rect width="18" height="5" x="3" y="10" rx="1" />
-          <rect width="18" height="4" x="3" y="17" rx="1" />
-        </svg>
-      );
-    case "team":
-      return (
-        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-          <circle cx="9" cy="7" r="4" />
-          <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-        </svg>
-      );
-    case "reviews":
-      return (
-        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M12 20h9" />
-          <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4z" />
-        </svg>
-      );
-    case "about":
-      return (
-        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-        </svg>
-      );
-    case "contact":
-      return (
-        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72" />
-        </svg>
-      );
-    case "logo":
-      return (
-        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" />
-          <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" />
-          <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" />
-          <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125" />
-        </svg>
-      );
-    case "billing":
-      return (
-        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-          <rect width="20" height="14" x="2" y="5" rx="2" />
-          <line x1="2" x2="22" y1="10" y2="10" />
+        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
         </svg>
       );
   }
@@ -130,268 +85,598 @@ export function TenantAdminShell({
   onSelectTab,
   children,
 }: TenantAdminShellProps) {
-  const { workspace, template, logout, resetDemoData, toast, dismissToast } =
-    useTenantAdmin();
+  const {
+    workspace,
+    template,
+    isImpersonating,
+    liveSiteUrl,
+    previewVersion,
+    bumpPreview,
+    canManageSection,
+    hasFeature,
+    logout,
+    refreshWorkspace,
+    toast,
+    dismissToast,
+  } = useTenantAdmin();
+
   const [moreOpen, setMoreOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewDevice, setPreviewDevice] = useState<"mobile" | "desktop">("mobile");
+  const [accountOpen, setAccountOpen] = useState(false);
+
+  // Strict Layer A / Layer B tab visibility (zero UI/API contradiction)
+  const allowRequests =
+    Boolean(workspace) &&
+    canManageSection("contact") &&
+    hasFeature("enquiry_inbox");
+  const allowHighlights = Boolean(workspace) && canManageSection("highlights");
+  const allowCatalogue = Boolean(workspace) && canManageSection("catalogue");
+  const allowSchedule = Boolean(workspace) && canManageSection("schedule");
+  const allowSlideshow = Boolean(workspace) && canManageSection("hero");
+  const allowGallery = Boolean(workspace) && canManageSection("gallery");
+  const allowTeam = Boolean(workspace) && canManageSection("team");
+  const allowReviews =
+    Boolean(workspace) &&
+    workspace!.businessTypeSections.some(
+      (m) => m.sectionKey === "reviews" && m.enabled
+    );
+  const allowAbout =
+    Boolean(workspace) &&
+    (canManageSection("about") || canManageSection("faq"));
+  const allowContact =
+    Boolean(workspace) &&
+    (canManageSection("contact") || canManageSection("announcement"));
+
+  // Redirect to Home if Superadmin revokes the current tab mid-session
+  useEffect(() => {
+    if (!workspace) return;
+    const allowedMap: Record<TenantAdminTab, boolean> = {
+      dashboard: true,
+      requests: allowRequests,
+      highlights: allowHighlights,
+      catalogue: allowCatalogue,
+      schedule: allowSchedule,
+      slideshow: allowSlideshow,
+      gallery: allowGallery,
+      sections: true,
+      team: allowTeam,
+      reviews: allowReviews,
+      about: allowAbout,
+      contact: allowContact,
+      logo: true,
+      billing: true,
+    };
+    if (!allowedMap[activeTab]) {
+      onSelectTab("dashboard");
+    }
+  }, [
+    workspace,
+    activeTab,
+    allowRequests,
+    allowHighlights,
+    allowCatalogue,
+    allowSchedule,
+    allowSlideshow,
+    allowGallery,
+    allowTeam,
+    allowReviews,
+    allowAbout,
+    allowContact,
+    onSelectTab,
+  ]);
+
+  const hubs = useMemo<HubDef[]>(() => {
+    if (!workspace) return [];
+    const labels = businessLabels[workspace.businessType];
+    const newRequestsCount = workspace.requests.filter(
+      (r) => r.status === "new"
+    ).length;
+
+    const catalogItems: HubItemDef[] = [
+      ...(allowCatalogue ? [{ id: "catalogue" as const, label: labels.catalogueNav }] : []),
+      ...(allowSchedule ? [{ id: "schedule" as const, label: labels.scheduleNav }] : []),
+      ...(allowTeam ? [{ id: "team" as const, label: labels.teamNav }] : []),
+    ];
+
+    const builderItems: HubItemDef[] = [
+      ...(allowSlideshow ? [{ id: "slideshow" as const, label: "Slideshow" }] : []),
+      ...(allowGallery ? [{ id: "gallery" as const, label: "Photos & Videos" }] : []),
+      { id: "sections", label: "Page Layout" },
+      ...(allowAbout ? [{ id: "about" as const, label: "About & FAQ" }] : []),
+    ];
+
+    const settingsItems: HubItemDef[] = [
+      ...(allowContact ? [{ id: "contact" as const, label: "Contact & Hours" }] : []),
+      { id: "logo", label: "Brand & Password" },
+      ...(allowReviews ? [{ id: "reviews" as const, label: "Reviews" }] : []),
+      { id: "billing", label: "Plan & Billing" },
+    ];
+
+    return [
+      {
+        id: "home",
+        label: "Home",
+        items: [{ id: "dashboard", label: "Overview" }],
+      },
+      ...(allowRequests
+        ? [
+            {
+              id: "inbox" as const,
+              label: "Inbox",
+              badge: newRequestsCount > 0 ? newRequestsCount : undefined,
+              items: [{ id: "requests" as const, label: labels.requestsNav }],
+            },
+          ]
+        : []),
+      ...(allowHighlights
+        ? [
+            {
+              id: "daily" as const,
+              label: labels.highlightsNav,
+              items: [{ id: "highlights" as const, label: labels.highlightsNav }],
+            },
+          ]
+        : []),
+      ...(catalogItems.length > 0
+        ? [
+            {
+              id: "catalog" as const,
+              label:
+                workspace.businessType === "gym"
+                  ? "Plans & Team"
+                  : workspace.businessType === "salon"
+                    ? "Services & Team"
+                    : "Menu & Team",
+              items: catalogItems,
+            },
+          ]
+        : []),
+      {
+        id: "builder",
+        label: "Website",
+        items: builderItems,
+      },
+      {
+        id: "settings",
+        label: "Settings",
+        items: settingsItems,
+      },
+    ];
+  }, [
+    workspace,
+    allowRequests,
+    allowHighlights,
+    allowCatalogue,
+    allowSchedule,
+    allowTeam,
+    allowSlideshow,
+    allowGallery,
+    allowAbout,
+    allowContact,
+    allowReviews,
+  ]);
+
+  // Determine which hub owns the active tab
+  const activeHub = useMemo<HubDef | null>(() => {
+    return (
+      hubs.find((h) => h.items.some((i) => i.id === activeTab)) ?? hubs[0] ?? null
+    );
+  }, [hubs, activeTab]);
+
+  // Keyboard Escape closes menus / preview pane
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setAccountOpen(false);
+        setMoreOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   if (!workspace || !template) return null;
 
-  const labels = businessLabels[workspace.businessType];
-  const newRequestsCount = workspace.requests.filter(
-    (r) => r.status === "new"
-  ).length;
-  const previewHref = getThemePreviewPath(
-    workspace.businessType,
-    workspace.themeSlug
-  );
+  const domainLabel = getDisplayTenantDomain(workspace.subdomain);
+  const logoSrc = workspace.headerLogoUrl ?? workspace.primaryLogoUrl ?? null;
+  const activeItemLabel =
+    activeHub?.items.find((i) => i.id === activeTab)?.label ?? "Overview";
 
-  const navGroups: Array<{
-    label: string;
-    items: Array<{ id: TenantAdminTab; label: string; badge?: number }>;
-  }> = [
-    {
-      label: "Today",
-      items: [
-        { id: "dashboard", label: "Home" },
-        {
-          id: "requests",
-          label: labels.requestsNav,
-          badge: newRequestsCount > 0 ? newRequestsCount : undefined,
-        },
-      ],
-    },
-    {
-      label: "Your Website",
-      items: [
-        { id: "highlights", label: labels.highlightsNav },
-        { id: "catalogue", label: labels.catalogueNav },
-        { id: "schedule", label: labels.scheduleNav },
-        { id: "slideshow", label: "Slideshow" },
-        { id: "gallery", label: "Photos & Videos" },
-        { id: "sections", label: "Page Sections" },
-        { id: "team", label: labels.teamNav },
-      ],
-    },
-    {
-      label: "Trust & Story",
-      items: [
-        { id: "reviews", label: "Google Reviews" },
-        { id: "about", label: "About & FAQ" },
-      ],
-    },
-    {
-      label: "Business",
-      items: [
-        { id: "contact", label: "Contact & Hours" },
-        { id: "logo", label: "Logo & Theme" },
-        { id: "billing", label: "Plan & Billing" },
-      ],
-    },
-  ];
+  const previewSrc =
+    liveSiteUrl !== "#"
+      ? `${liveSiteUrl}${liveSiteUrl.includes("?") ? "&" : "?"}_pv=${previewVersion}`
+      : "";
 
-  // App-like mobile bottom tab bar (4 core daily tabs + More sheet)
-  const mobileBottomTabs: Array<{
-    id: TenantAdminTab;
-    label: string;
-    badge?: number;
-  }> = [
-    { id: "dashboard", label: "Home" },
-    {
-      id: "requests",
-      label: "Requests",
-      badge: newRequestsCount > 0 ? newRequestsCount : undefined,
-    },
-    { id: "highlights", label: workspace.businessType === "bakery" ? "Specials" : "Offers" },
-    { id: "catalogue", label: workspace.businessType === "gym" ? "Plans" : workspace.businessType === "salon" ? "Services" : "Menu" },
-  ];
+  const statusTone =
+    workspace.status === "inactive"
+      ? "danger"
+      : workspace.status === "trial"
+        ? "warn"
+        : "ok";
+  const statusLabel =
+    workspace.status === "inactive"
+      ? "Suspended"
+      : workspace.status === "trial"
+        ? "Trial"
+        : "Live";
 
   function handleSelect(tab: TenantAdminTab) {
     onSelectTab(tab);
     setMoreOpen(false);
+    setAccountOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
+
+  const mobileTabs = hubs.slice(0, 4);
 
   return (
     <div
       style={buildAdminThemeVars(template)}
-      className="flex min-h-screen flex-col bg-[var(--adm-bg)] text-[var(--adm-text)] transition-colors duration-300 [font-family:var(--adm-body-font)]"
+      className="flex min-h-screen flex-col bg-[var(--adm-bg)] text-[var(--adm-text)] [font-family:var(--adm-body-font)]"
     >
-      {/* Demo-only theme & business-type switcher */}
-      <ThemePreviewBar />
+      {/* Audited Superadmin support-impersonation notice */}
+      {isImpersonating && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/15 bg-[#111827] px-4 py-1.5 text-[12px] text-white sm:px-6">
+          <span>
+            Support view · Managing <strong>{workspace.businessName}</strong> ({domainLabel})
+          </span>
+          <Link
+            href="/admin"
+            className="font-medium underline underline-offset-2 hover:text-[#e5b84b]"
+          >
+            Back to Superadmin
+          </Link>
+        </div>
+      )}
+
+      {/* Suspended tenant banner */}
+      {workspace.status === "inactive" && !isImpersonating && (
+        <div className="border-b border-[#fecaca] bg-[#fef2f2] px-4 py-2 text-center text-[12.5px] font-medium text-[#b91c1c]">
+          Your website is currently suspended. Contact support to reactivate editing and live access.
+        </div>
+      )}
 
       <div className="flex flex-1">
-        {/* Desktop Themed Sidebar */}
-        <aside className="hidden w-[252px] shrink-0 flex-col border-r border-[var(--adm-border)] bg-[var(--adm-surface)] lg:sticky lg:top-0 lg:flex lg:h-[calc(100vh-37px)]">
-          {/* Shop identity */}
-          <div className="flex items-center gap-3 border-b border-[var(--adm-border)] px-5 py-4">
-            <span
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--adm-radius-sm)] text-[15px] font-bold [font-family:var(--adm-heading-font)]"
-              style={{
-                backgroundColor: template.colors.accent,
-                color: template.colors.accentText,
-              }}
-            >
-              {workspace.businessName.charAt(0)}
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-[15px] font-bold leading-tight text-[var(--adm-text)] [font-family:var(--adm-heading-font)]">
-                {workspace.businessName}
-              </p>
-              <p className="truncate text-[11.5px] text-[var(--adm-muted)]">
-                {workspace.subdomain}.elite.com
-              </p>
-            </div>
-          </div>
-
-          <nav
-            className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-4"
-            aria-label="Admin sections"
-          >
-            {navGroups.map((group) => (
-              <div key={group.label}>
-                <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--adm-muted)]">
-                  {group.label}
-                </p>
-                <div className="flex flex-col gap-0.5">
-                  {group.items.map((item) => {
-                    const active = activeTab === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => handleSelect(item.id)}
-                        className={cn(
-                          "flex cursor-pointer items-center justify-between gap-2 rounded-[var(--adm-radius-sm)] px-3 py-2 text-left text-[13.5px] transition-colors",
-                          active
-                            ? "bg-[var(--adm-accent)] font-semibold text-[var(--adm-accent-text)]"
-                            : "font-medium text-[var(--adm-muted)] hover:bg-[var(--adm-surface-alt)] hover:text-[var(--adm-text)]"
-                        )}
-                      >
-                        <span className="inline-flex min-w-0 items-center gap-2.5">
-                          <TabIcon id={item.id} />
-                          <span className="truncate">{item.label}</span>
-                        </span>
-                        {item.badge !== undefined && (
-                          <span
-                            className={cn(
-                              "rounded-full px-1.5 py-[1px] text-[10.5px] font-bold tabular-nums",
-                              active
-                                ? "bg-black/20 text-current"
-                                : "bg-[var(--adm-accent)] text-[var(--adm-accent-text)]"
-                            )}
-                          >
-                            {item.badge}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </nav>
-
-          {/* Footer actions */}
-          <div className="flex flex-col gap-2 border-t border-[var(--adm-border)] p-3.5">
-            <a
-              href={previewHref}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[var(--adm-radius-sm)] border border-[var(--adm-border)] bg-[var(--adm-bg)] text-[12.5px] font-semibold text-[var(--adm-text)] hover:bg-[var(--adm-surface-alt)]"
-            >
-              View my site ↗
-            </a>
-            <div className="flex items-center justify-between px-1 pt-1 text-[11.5px] text-[var(--adm-muted)]">
-              <button
-                type="button"
-                onClick={resetDemoData}
-                className="cursor-pointer hover:text-[var(--adm-text)] hover:underline"
-              >
-                Reset demo
-              </button>
-              <button
-                type="button"
-                onClick={logout}
-                className="cursor-pointer hover:text-[var(--adm-text)] hover:underline"
-              >
-                Sign out
-              </button>
-            </div>
-          </div>
-        </aside>
-
-        {/* Main Workspace */}
-        <div className="flex min-w-0 flex-1 flex-col">
-          {/* Mobile top header */}
-          <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-[var(--adm-border)] bg-[var(--adm-surface)]/95 px-4 backdrop-blur-md lg:hidden">
-            <div className="flex min-w-0 items-center gap-2.5">
+        {/* Desktop 6-Hub Sidebar — calm 60-30-10 restraint */}
+        <aside className="hidden w-[236px] shrink-0 flex-col border-r border-[var(--adm-border)] bg-[var(--adm-surface)] lg:sticky lg:top-0 lg:flex lg:h-screen">
+          {/* Shop Identity */}
+          <div className="flex h-[56px] shrink-0 items-center gap-2.5 border-b border-[var(--adm-border)] px-4">
+            {logoSrc ? (
+              <img
+                src={logoSrc}
+                alt={workspace.businessName}
+                className="h-8 w-8 shrink-0 rounded-[var(--adm-radius-sm)] object-contain"
+              />
+            ) : (
               <span
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--adm-radius-sm)] text-[13px] font-bold [font-family:var(--adm-heading-font)]"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--adm-radius-sm)] text-[14px] font-bold [font-family:var(--adm-brand-font)]"
                 style={{
                   backgroundColor: template.colors.accent,
                   color: template.colors.accentText,
                 }}
               >
-                {workspace.businessName.charAt(0)}
+                {workspace.businessName.charAt(0).toUpperCase()}
               </span>
-              <p className="truncate text-[15px] font-bold text-[var(--adm-text)] [font-family:var(--adm-heading-font)]">
+            )}
+            <div className="min-w-0">
+              <p className="truncate text-[14px] font-bold leading-tight text-[var(--adm-text)] [font-family:var(--adm-brand-font)]">
                 {workspace.businessName}
               </p>
+              <p className="truncate text-[11px] text-[var(--adm-muted)]">
+                {domainLabel}
+              </p>
+            </div>
+          </div>
+
+          {/* 6 Calm Hubs */}
+          <nav
+            className="flex flex-1 flex-col gap-1 overflow-y-auto px-2.5 py-3"
+            aria-label="Workspace navigation"
+          >
+            {hubs.map((hub) => {
+              const isActive = activeHub?.id === hub.id;
+              return (
+                <button
+                  key={hub.id}
+                  type="button"
+                  onClick={() => handleSelect(hub.items[0].id)}
+                  className={cn(
+                    "relative flex h-9 cursor-pointer items-center justify-between gap-2 rounded-[var(--adm-radius-sm)] px-3 text-left text-[13px] transition-colors",
+                    isActive
+                      ? "bg-[var(--adm-accent-soft)] font-semibold text-[var(--adm-accent-ink)]"
+                      : "font-medium text-[var(--adm-muted)] hover:bg-[var(--adm-surface-hover)] hover:text-[var(--adm-text)]"
+                  )}
+                >
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] rounded-full bg-[var(--adm-accent)]"
+                    />
+                  )}
+                  <span className="inline-flex min-w-0 items-center gap-2.5">
+                    <HubIcon id={hub.id} />
+                    <span className="truncate">{hub.label}</span>
+                  </span>
+                  {hub.badge !== undefined && (
+                    <span className="rounded-full bg-[var(--adm-accent)] px-1.5 py-[1px] text-[10.5px] font-bold tabular-nums text-[var(--adm-accent-text)]">
+                      {hub.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Compact plan & owner footer */}
+          <div className="border-t border-[var(--adm-border)] p-3">
+            <button
+              type="button"
+              onClick={() => handleSelect("billing")}
+              className="flex w-full cursor-pointer items-center justify-between rounded-[var(--adm-radius-sm)] border border-[var(--adm-border)] bg-[var(--adm-bg)] px-3 py-2 text-left transition-colors hover:bg-[var(--adm-surface-hover)]"
+            >
+              <div className="min-w-0">
+                <p className="text-[11px] font-medium text-[var(--adm-muted)]">
+                  Current plan
+                </p>
+                <p className="truncate text-[12.5px] font-semibold capitalize text-[var(--adm-text)]">
+                  {workspace.planTier} Plan
+                </p>
+              </div>
+              <StatusPill tone={statusTone}>{statusLabel}</StatusPill>
+            </button>
+          </div>
+        </aside>
+
+        {/* Content Column + Optional Split Live Preview */}
+        <div className="flex min-w-0 flex-1 flex-col">
+          {/* Sticky Calm Top Bar (Desktop & Mobile) */}
+          <header className="sticky top-0 z-20 flex h-[56px] shrink-0 items-center justify-between gap-3 border-b border-[var(--adm-border)] bg-[var(--adm-header-bg)] px-4 backdrop-blur-md lg:px-6">
+            {/* Left: Mobile logo OR Desktop Breadcrumb */}
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex items-center gap-2 lg:hidden">
+                {logoSrc ? (
+                  <img
+                    src={logoSrc}
+                    alt={workspace.businessName}
+                    className="h-7 w-7 shrink-0 rounded-[var(--adm-radius-sm)] object-contain"
+                  />
+                ) : (
+                  <span
+                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--adm-radius-sm)] text-[12px] font-bold [font-family:var(--adm-brand-font)]"
+                    style={{
+                      backgroundColor: template.colors.accent,
+                      color: template.colors.accentText,
+                    }}
+                  >
+                    {workspace.businessName.charAt(0).toUpperCase()}
+                  </span>
+                )}
+                <p className="truncate text-[14px] font-bold text-[var(--adm-text)] [font-family:var(--adm-brand-font)]">
+                  {workspace.businessName}
+                </p>
+              </div>
+
+              <div className="hidden items-center gap-2 text-[13px] lg:flex">
+                <span className="font-medium text-[var(--adm-muted)]">
+                  {activeHub?.label}
+                </span>
+                {activeHub && activeHub.items.length > 1 && (
+                  <>
+                    <span className="text-[var(--adm-border)]">/</span>
+                    <span className="font-semibold text-[var(--adm-text)]">
+                      {activeItemLabel}
+                    </span>
+                  </>
+                )}
+              </div>
             </div>
 
-            <a
-              href={previewHref}
-              target="_blank"
-              rel="noreferrer"
-              className="shrink-0 rounded-[var(--adm-radius-sm)] border border-[var(--adm-border)] bg-[var(--adm-bg)] px-2.5 py-1 text-[12px] font-semibold text-[var(--adm-text)]"
-            >
-              Live site ↗
-            </a>
+            {/* Right: Live Preview toggle + Open Site + Account Menu */}
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPreviewOpen((v) => !v)}
+                className={cn(
+                  "hidden h-8 cursor-pointer items-center gap-1.5 rounded-[var(--adm-radius-sm)] border px-2.5 text-[12.5px] font-medium transition-colors lg:inline-flex",
+                  previewOpen
+                    ? "border-[var(--adm-accent-border)] bg-[var(--adm-accent-soft)] text-[var(--adm-accent-ink)]"
+                    : "border-[var(--adm-border)] bg-[var(--adm-surface)] text-[var(--adm-text)] hover:bg-[var(--adm-surface-hover)]"
+                )}
+              >
+                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect width="18" height="14" x="3" y="3" rx="2" />
+                  <path d="M8 21h8" />
+                  <path d="M12 17v4" />
+                </svg>
+                <span>{previewOpen ? "Hide preview" : "Live preview"}</span>
+              </button>
+
+              <a
+                href={liveSiteUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-8 items-center gap-1 rounded-[var(--adm-radius-sm)] border border-[var(--adm-border)] bg-[var(--adm-surface)] px-2.5 text-[12.5px] font-medium text-[var(--adm-text)] hover:bg-[var(--adm-surface-hover)]"
+              >
+                <span>View site</span>
+                <span aria-hidden="true">↗</span>
+              </a>
+
+              {/* Owner account menu */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setAccountOpen((v) => !v)}
+                  aria-label="Account menu"
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[var(--adm-border)] bg-[var(--adm-surface-alt)] text-[12px] font-semibold text-[var(--adm-text)] hover:bg-[var(--adm-surface-hover)]"
+                >
+                  {(workspace.ownerName || workspace.businessName)
+                    .charAt(0)
+                    .toUpperCase()}
+                </button>
+                {accountOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-30"
+                      onClick={() => setAccountOpen(false)}
+                    />
+                    <div className="absolute right-0 top-10 z-40 w-[220px] rounded-[var(--adm-radius-lg)] border border-[var(--adm-border)] bg-[var(--adm-surface)] p-1.5 shadow-[var(--adm-shadow)]">
+                      <div className="border-b border-[var(--adm-border)] px-3 py-2">
+                        <p className="truncate text-[13px] font-semibold text-[var(--adm-text)]">
+                          {workspace.ownerName}
+                        </p>
+                        <p className="truncate text-[11.5px] text-[var(--adm-muted)]">
+                          {workspace.email}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleSelect("logo")}
+                        className="mt-1 flex w-full cursor-pointer items-center rounded-[var(--adm-radius-sm)] px-3 py-2 text-left text-[12.5px] font-medium text-[var(--adm-text)] hover:bg-[var(--adm-surface-hover)]"
+                      >
+                        Brand &amp; Password
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAccountOpen(false);
+                          void refreshWorkspace();
+                        }}
+                        className="flex w-full cursor-pointer items-center rounded-[var(--adm-radius-sm)] px-3 py-2 text-left text-[12.5px] font-medium text-[var(--adm-text)] hover:bg-[var(--adm-surface-hover)]"
+                      >
+                        Sync live data
+                      </button>
+                      <div className="my-1 border-t border-[var(--adm-border)]" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAccountOpen(false);
+                          void logout();
+                        }}
+                        className="flex w-full cursor-pointer items-center rounded-[var(--adm-radius-sm)] px-3 py-2 text-left text-[12.5px] font-medium text-[var(--adm-danger-text)] hover:bg-[var(--adm-danger-bg)]"
+                      >
+                        Sign out
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
           </header>
 
-          {/* Content area with safe padding above mobile bottom nav */}
-          <main className="mx-auto w-full max-w-[1040px] flex-1 px-4 pb-24 pt-6 sm:px-7 lg:pb-12 lg:pt-8">
-            {children}
-          </main>
+          {/* Body: Main Editor + Optional Live Preview Side-by-Side */}
+          <div className="flex min-w-0 flex-1">
+            <main className="mx-auto w-full min-w-0 flex-1 px-4 pb-24 pt-5 sm:px-6 lg:max-w-[1040px] lg:px-8 lg:pb-12 lg:pt-6">
+              {/* Sub-tab bar inside grouped hubs (e.g. Catalog & Team / Website / Settings) */}
+              {activeHub && activeHub.items.length > 1 && (
+                <SubTabs
+                  items={activeHub.items}
+                  active={activeTab}
+                  onChange={handleSelect}
+                />
+              )}
+              {children}
+            </main>
+
+            {/* Desktop Split-Screen Live Site Preview Pane */}
+            {previewOpen && previewSrc && (
+              <aside className="hidden w-[420px] shrink-0 flex-col border-l border-[var(--adm-border)] bg-[var(--adm-surface)] xl:w-[460px] lg:sticky lg:top-[56px] lg:flex lg:h-[calc(100vh-56px)]">
+                <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-[var(--adm-border)] px-3.5">
+                  <div className="inline-flex rounded-[var(--adm-radius-sm)] border border-[var(--adm-border)] bg-[var(--adm-bg)] p-0.5 text-[11.5px]">
+                    {(["mobile", "desktop"] as const).map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => setPreviewDevice(d)}
+                        className={cn(
+                          "cursor-pointer rounded-[6px] px-2.5 py-1 font-medium capitalize transition-colors",
+                          previewDevice === d
+                            ? "bg-[var(--adm-surface)] text-[var(--adm-text)] shadow-xs"
+                            : "text-[var(--adm-muted)]"
+                        )}
+                      >
+                        {d}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={bumpPreview}
+                      title="Reload live preview"
+                      className="inline-flex h-7 cursor-pointer items-center rounded-[var(--adm-radius-sm)] px-2 text-[11.5px] font-medium text-[var(--adm-muted)] hover:bg-[var(--adm-surface-hover)] hover:text-[var(--adm-text)]"
+                    >
+                      Reload
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewOpen(false)}
+                      aria-label="Close live preview"
+                      className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[var(--adm-radius-sm)] text-[var(--adm-muted)] hover:bg-[var(--adm-surface-hover)] hover:text-[var(--adm-text)]"
+                    >
+                      ×
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex flex-1 items-start justify-center overflow-auto bg-[var(--adm-bg)] p-4">
+                  <div
+                    className={cn(
+                      "overflow-hidden border border-[var(--adm-border)] bg-white shadow-[var(--adm-shadow)] transition-all duration-200",
+                      previewDevice === "mobile"
+                        ? "h-full max-h-[760px] w-[360px] rounded-[24px]"
+                        : "h-full w-full rounded-[var(--adm-radius-lg)]"
+                    )}
+                  >
+                    <iframe
+                      key={`${previewDevice}-${previewVersion}`}
+                      src={previewSrc}
+                      title={`${workspace.businessName} live preview`}
+                      className="h-full w-full border-0"
+                    />
+                  </div>
+                </div>
+              </aside>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Mobile Bottom Tab Bar (app-like daily ergonomics!) */}
+      {/* Mobile Bottom Hub Bar (Fitts's Law: generous tap targets) */}
       <nav
         aria-label="Quick navigation"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-[var(--adm-border)] bg-[var(--adm-surface)]/98 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 flex h-[62px] items-stretch border-t border-[var(--adm-border)] bg-[var(--adm-surface)]/95 backdrop-blur-md lg:hidden"
       >
-        {mobileBottomTabs.map((item) => {
-          const active = activeTab === item.id;
+        {mobileTabs.map((hub) => {
+          const active = activeHub?.id === hub.id;
           return (
             <button
-              key={item.id}
+              key={hub.id}
               type="button"
-              onClick={() => handleSelect(item.id)}
+              onClick={() => handleSelect(hub.items[0].id)}
               className={cn(
-                "relative flex h-[60px] cursor-pointer flex-col items-center justify-center gap-1 text-[10.5px] font-medium",
-                active ? "text-[var(--adm-accent)]" : "text-[var(--adm-muted)]"
+                "relative flex flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium",
+                active ? "text-[var(--adm-accent-ink)]" : "text-[var(--adm-muted)]"
               )}
             >
               <span className="relative">
-                <TabIcon id={item.id} />
-                {item.badge !== undefined && (
-                  <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--adm-accent)] px-1 text-[9px] font-bold text-[var(--adm-accent-text)]">
-                    {item.badge}
+                <HubIcon id={hub.id} />
+                {hub.badge !== undefined && (
+                  <span className="absolute -right-2 -top-1.5 inline-flex min-w-[16px] items-center justify-center rounded-full bg-[var(--adm-accent)] px-1 text-[9.5px] font-bold text-[var(--adm-accent-text)]">
+                    {hub.badge}
                   </span>
                 )}
               </span>
-              <span>{item.label}</span>
+              <span className="truncate max-w-[70px]">{hub.label}</span>
             </button>
           );
         })}
-
         <button
           type="button"
           onClick={() => setMoreOpen(true)}
-          className="flex h-[60px] cursor-pointer flex-col items-center justify-center gap-1 text-[10.5px] font-medium text-[var(--adm-muted)]"
+          className="flex flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium text-[var(--adm-muted)]"
         >
-          <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <svg className="h-[17px] w-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
             <line x1="4" x2="20" y1="6" y2="6" />
             <line x1="4" x2="20" y1="12" y2="12" />
             <line x1="4" x2="20" y1="18" y2="18" />
@@ -400,47 +685,46 @@ export function TenantAdminShell({
         </button>
       </nav>
 
-      {/* Mobile "More" slide-up sheet */}
+      {/* Mobile "More" Sheet */}
       {moreOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end bg-black/50 backdrop-blur-[2px] lg:hidden"
+          className="fixed inset-0 z-50 flex items-end bg-black/45 lg:hidden"
           onClick={(e) => {
             if (e.target === e.currentTarget) setMoreOpen(false);
           }}
         >
-          <div className="max-h-[80vh] w-full overflow-y-auto rounded-t-2xl border-t border-[var(--adm-border)] bg-[var(--adm-surface)] p-5">
+          <div className="max-h-[82vh] w-full overflow-y-auto rounded-t-2xl border-t border-[var(--adm-border)] bg-[var(--adm-surface)] p-5 shadow-[var(--adm-shadow)]">
             <div className="mb-4 flex items-center justify-between">
-              <p className="text-[16px] font-bold [font-family:var(--adm-heading-font)]">
+              <p className="text-[15px] font-semibold text-[var(--adm-text)]">
                 All sections
               </p>
               <button
                 type="button"
                 onClick={() => setMoreOpen(false)}
-                className="cursor-pointer rounded-md p-1 text-[var(--adm-muted)]"
+                className="cursor-pointer rounded-[var(--adm-radius-sm)] px-2 py-1 text-[13px] font-medium text-[var(--adm-muted)]"
               >
-                ✕
+                Close
               </button>
             </div>
             <div className="flex flex-col gap-4">
-              {navGroups.map((group) => (
-                <div key={group.label}>
+              {hubs.map((hub) => (
+                <div key={hub.id}>
                   <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--adm-muted)]">
-                    {group.label}
+                    {hub.label}
                   </p>
                   <div className="grid grid-cols-2 gap-2">
-                    {group.items.map((item) => (
+                    {hub.items.map((item) => (
                       <button
                         key={item.id}
                         type="button"
                         onClick={() => handleSelect(item.id)}
                         className={cn(
-                          "flex cursor-pointer items-center gap-2 rounded-[var(--adm-radius-sm)] border px-3 py-2.5 text-left text-[13px] font-medium",
+                          "flex h-10 cursor-pointer items-center rounded-[var(--adm-radius-sm)] border px-3 text-left text-[13px] font-medium",
                           activeTab === item.id
-                            ? "border-[var(--adm-accent)] bg-[var(--adm-accent)] text-[var(--adm-accent-text)]"
+                            ? "border-[var(--adm-accent-border)] bg-[var(--adm-accent-soft)] text-[var(--adm-accent-ink)]"
                             : "border-[var(--adm-border)] bg-[var(--adm-bg)] text-[var(--adm-text)]"
                         )}
                       >
-                        <TabIcon id={item.id} />
                         <span className="truncate">{item.label}</span>
                       </button>
                     ))}
@@ -449,10 +733,24 @@ export function TenantAdminShell({
               ))}
             </div>
             <div className="mt-5 flex items-center justify-between border-t border-[var(--adm-border)] pt-4 text-[13px] text-[var(--adm-muted)]">
-              <button type="button" onClick={resetDemoData} className="cursor-pointer">
-                Reset demo data
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  void refreshWorkspace();
+                }}
+                className="cursor-pointer"
+              >
+                Sync live data
               </button>
-              <button type="button" onClick={logout} className="cursor-pointer font-semibold text-[var(--adm-text)]">
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  void logout();
+                }}
+                className="cursor-pointer font-semibold text-[var(--adm-danger-text)]"
+              >
                 Sign out
               </button>
             </div>
@@ -460,23 +758,31 @@ export function TenantAdminShell({
         </div>
       )}
 
-      {/* Forced password change modal (Doc Sec. 6) */}
-      {workspace.mustChangePassword && <ForcePasswordModal />}
+      {/* Forced password change modal (skipped during Superadmin impersonation) */}
+      {workspace.mustChangePassword && !isImpersonating && <ForcePasswordModal />}
 
-      {/* Warm theme-matched toast */}
+      {/* Calm Toast Notification */}
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-[76px] right-4 z-50 flex items-center gap-2.5 rounded-[var(--adm-radius)] border border-[var(--adm-border)] bg-[var(--adm-hero-bg)] px-4 py-2.5 text-[13px] font-medium text-[var(--adm-hero-text)] shadow-[var(--adm-shadow)] lg:bottom-5 lg:right-5"
+          className="fixed bottom-[74px] right-4 z-50 flex items-center gap-2 rounded-[var(--adm-radius-lg)] border border-[var(--adm-border)] bg-[var(--adm-surface)] px-3.5 py-2.5 text-[13px] font-medium text-[var(--adm-text)] shadow-[var(--adm-shadow)] lg:bottom-5 lg:right-5"
         >
-          <span>✓</span>
+          <span
+            className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold"
+            style={{
+              backgroundColor: "var(--adm-ok-bg)",
+              color: "var(--adm-ok-text)",
+            }}
+          >
+            ✓
+          </span>
           <span>{toast}</span>
           <button
             type="button"
             onClick={dismissToast}
             aria-label="Dismiss"
-            className="ml-1 cursor-pointer opacity-70 hover:opacity-100"
+            className="ml-1 cursor-pointer text-[var(--adm-muted)] hover:text-[var(--adm-text)]"
           >
             ×
           </button>

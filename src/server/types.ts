@@ -159,6 +159,36 @@ export interface PaymentListFilters {
   to?: string;
 }
 
+export interface SectionDefinitionRecord {
+  key: string;
+  name: string;
+  description: string;
+  scope: "core" | "niche";
+  requiredFeatureKey: string | null;
+  isRequired: boolean;
+  isReorderable: boolean;
+  positionLock: "top" | "bottom" | null;
+  defaultPosition: number;
+  isActive: boolean;
+}
+
+export interface BusinessTypeSectionRecord {
+  businessTypeKey: string;
+  sectionKey: string;
+  enabled: boolean;
+  defaultEnabled: boolean;
+  defaultPosition: number;
+  labelOverride: string | null;
+  descriptionOverride: string | null;
+  defaultSettings: Record<string, unknown>;
+}
+
+export interface SectionCatalogMatrixData {
+  businessTypes: Array<{ id: string; key: string; name: string }>;
+  definitions: SectionDefinitionRecord[];
+  mappings: BusinessTypeSectionRecord[];
+}
+
 export interface AuditEntryInput {
   actorId: string | null;
   actorName: string;

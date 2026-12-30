@@ -6,9 +6,10 @@ import { getThemePreviewPath } from "@/lib/preview";
 import { categoryLabels, templates } from "@/templates";
 import { useSuperadmin } from "../context/SuperadminContext";
 import type { PlanTier } from "../types";
+import { SectionsMatrixPanel } from "./SectionsMatrixPanel";
 import { ToggleSwitch } from "./StatusBadge";
 
-type SubView = "business-types" | "themes" | "flags";
+type SubView = "business-types" | "sections" | "themes" | "flags";
 
 const TIERS: PlanTier[] = ["normal", "pro", "super"];
 
@@ -27,6 +28,7 @@ export function CatalogFlagsTab() {
         {(
           [
             { id: "business-types", label: "Business types" },
+            { id: "sections", label: "Sections" },
             { id: "themes", label: `Themes (${templates.length})` },
             { id: "flags", label: "Feature flags" },
           ] as const
@@ -50,6 +52,8 @@ export function CatalogFlagsTab() {
       </div>
 
       {/* Business Types comparison matrix (matches Doc Section 4) */}
+      {subView === "sections" && <SectionsMatrixPanel />}
+
       {subView === "business-types" && (
         <section className="overflow-hidden rounded-xl border border-[#e6e8ec] bg-white">
           <div className="border-b border-[#eceef2] px-5 py-3.5">

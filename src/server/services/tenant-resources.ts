@@ -1,5 +1,7 @@
 import "server-only";
 
+import { z } from "zod";
+import { badRequest } from "@/lib/api/errors";
 import {
   createAboutBlockSchema,
   createBranchSchema,
@@ -23,6 +25,7 @@ import {
   updateSlideSchema,
   updateTeamMemberSchema,
 } from "@/lib/api/schemas/tenant";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getBackend } from "@/server/db";
 import {
   mapAboutBlockRow,
@@ -42,10 +45,10 @@ import {
   assertTenantFeature,
   createTenantCrudHandlers,
 } from "./tenant-crud";
-import { z } from "zod";
 
 export const slidesHandlers = createTenantCrudHandlers({
   table: "slides",
+  sectionKey: "hero",
   createSchema: createSlideSchema,
   updateSchema: updateSlideSchema,
   orderBy: "position",
@@ -76,6 +79,7 @@ export const slidesHandlers = createTenantCrudHandlers({
 
 export const catalogueHandlers = createTenantCrudHandlers({
   table: "catalogue_items",
+  sectionKey: "catalogue",
   createSchema: createCatalogueItemSchema,
   updateSchema: updateCatalogueItemSchema,
   orderBy: "position",
@@ -123,6 +127,7 @@ export const catalogueHandlers = createTenantCrudHandlers({
 
 export const highlightsHandlers = createTenantCrudHandlers({
   table: "highlights",
+  sectionKey: "highlights",
   createSchema: createHighlightSchema,
   updateSchema: updateHighlightSchema,
   orderBy: "position",
@@ -151,6 +156,7 @@ export const highlightsHandlers = createTenantCrudHandlers({
 
 export const scheduleHandlers = createTenantCrudHandlers({
   table: "schedule_entries",
+  sectionKey: "schedule",
   createSchema: createScheduleSchema,
   updateSchema: updateScheduleSchema,
   orderBy: "position",
@@ -175,6 +181,7 @@ export const scheduleHandlers = createTenantCrudHandlers({
 
 export const teamHandlers = createTenantCrudHandlers({
   table: "team_members",
+  sectionKey: "team",
   createSchema: createTeamMemberSchema,
   updateSchema: updateTeamMemberSchema,
   orderBy: "position",
@@ -199,6 +206,7 @@ export const teamHandlers = createTenantCrudHandlers({
 
 export const galleryHandlers = createTenantCrudHandlers({
   table: "gallery_items",
+  sectionKey: "gallery",
   createSchema: createGalleryItemSchema,
   updateSchema: updateGalleryItemSchema,
   orderBy: "position",
@@ -230,6 +238,7 @@ export const galleryHandlers = createTenantCrudHandlers({
 
 export const aboutBlocksHandlers = createTenantCrudHandlers({
   table: "about_blocks",
+  sectionKey: "about",
   createSchema: createAboutBlockSchema,
   updateSchema: updateAboutBlockSchema,
   orderBy: "position",
@@ -250,6 +259,7 @@ export const aboutBlocksHandlers = createTenantCrudHandlers({
 
 export const faqsHandlers = createTenantCrudHandlers({
   table: "faqs",
+  sectionKey: "faq",
   createSchema: createFaqSchema,
   updateSchema: updateFaqSchema,
   orderBy: "position",
@@ -270,6 +280,7 @@ export const faqsHandlers = createTenantCrudHandlers({
 
 export const branchesHandlers = createTenantCrudHandlers({
   table: "branches",
+  sectionKey: "contact",
   createSchema: createBranchSchema,
   updateSchema: updateBranchSchema,
   orderBy: "position",
@@ -281,6 +292,23 @@ export const branchesHandlers = createTenantCrudHandlers({
         "extra_branches",
         "Upgrade to Pro or Super to add multiple branch locations."
       );
+    }
+  },
+  beforeDelete: async (tenantId, id) => {
+    // Protect primary branch and prevent leaving a tenant with zero branches
+    const admin = createSupabaseAdminClient();
+    const { data: branch } = await admin
+      .from("branches")
+      .select("is_primary")
+      .eq("id", id)
+      .eq("tenant_id", tenantId)
+      .maybeSingle();
+    if (branch?.is_primary) {
+      throw badRequest("Your primary location cannot be deleted. Edit its details instead.");
+    }
+    const count = await getBackend().countBranches(tenantId);
+    if (count <= 1) {
+      throw badRequest("At least one contact location is required.");
     }
   },
   toDbCreate: (d) => ({
@@ -316,6 +344,8 @@ export const branchesHandlers = createTenantCrudHandlers({
 
 export const reviewsHandlers = createTenantCrudHandlers({
   table: "reviews",
+  sectionKey: "reviews",
+  requiredFeatureKey: "google_reviews",
   createSchema: createReviewSchema,
   updateSchema: updateReviewSchema,
   orderBy: "created_at",
@@ -341,6 +371,8 @@ export const reviewsHandlers = createTenantCrudHandlers({
 
 export const requestsHandlers = createTenantCrudHandlers({
   table: "requests",
+  sectionKey: "contact",
+  requiredFeatureKey: "enquiry_inbox",
   createSchema: z.never(),
   updateSchema: updateRequestSchema,
   orderBy: "created_at",

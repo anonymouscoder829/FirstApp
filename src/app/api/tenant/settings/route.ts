@@ -1,11 +1,32 @@
 import { apiOk, parseJsonBody, withApiHandler } from "@/lib/api/response";
+import { assertSameOrigin } from "@/lib/api/security";
 import { updateTenantSettingsSchema } from "@/lib/api/schemas/tenant";
 import { getBackend } from "@/server/db";
-import { resolveTenantContext } from "@/server/services/tenant-crud";
+import {
+  assertTenantCanManageSection,
+  assertTenantWritable,
+} from "@/server/security/capabilities";
+import {
+  resolveTenantContext,
+  revalidateTenantSite,
+} from "@/server/services/tenant-crud";
 
 export const PATCH = withApiHandler(async (request: Request) => {
-  const { tenantId } = await resolveTenantContext(request);
+  assertSameOrigin(request);
+  const { tenantId, isImpersonating } = await resolveTenantContext(request);
   const body = await parseJsonBody(request, updateTenantSettingsSchema);
+  const caps = await assertTenantWritable(tenantId, isImpersonating);
+
+  // Enforce Layer A / Layer B capability checks per setting group
+  if (body.announcement !== undefined || body.announcementEnabled !== undefined) {
+    await assertTenantCanManageSection(tenantId, "announcement", { isImpersonating });
+  }
+  if (body.slideshowIntervalSec !== undefined) {
+    await assertTenantCanManageSection(tenantId, "hero", { isImpersonating });
+  }
+  if (body.googlePlaceId !== undefined || body.googleConnected !== undefined) {
+    await assertTenantCanManageSection(tenantId, "reviews", { isImpersonating });
+  }
 
   const patch: Record<string, unknown> = {};
   if (body.businessName !== undefined) patch.business_name = body.businessName;
@@ -25,5 +46,6 @@ export const PATCH = withApiHandler(async (request: Request) => {
   if (body.seo !== undefined) patch.seo = body.seo;
 
   const updated = await getBackend().updateTenantSettings(tenantId, patch);
+  revalidateTenantSite(caps.subdomain);
   return apiOk(updated);
 });

@@ -30,6 +30,10 @@ import type {
   CreateCustomerRequestInput,
   CreateDemoLeadInput,
 } from "@/lib/api/schemas/public";
+import {
+  detectImageMagicType,
+  validateTenantMediaPath,
+} from "@/lib/api/security";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
@@ -41,10 +45,13 @@ import type {
   AdminOverviewData,
   AuditEntryInput,
   AuditListFilters,
+  BusinessTypeSectionRecord,
   CreateTenantResult,
   DemoLeadRecord,
   PaymentListFilters,
   PlatformCatalogData,
+  SectionCatalogMatrixData,
+  SectionDefinitionRecord,
   SessionProfile,
   StaffMemberRecord,
   TenantDetailData,
@@ -56,6 +63,7 @@ import type {
   TenantWorkspaceResponse,
   UploadedMediaResult,
 } from "../contract";
+import { cloneStarterContentFromDemo } from "./starter-content";
 import {
   mapAboutBlockRow,
   mapAuditLogRow,
@@ -79,12 +87,6 @@ import {
 
 const MEDIA_BUCKET = "tenant-media";
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
-const ALLOWED_MIME_TYPES: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "image/gif": "gif",
-};
 
 const TENANT_SELECT =
   "id, subdomain, custom_domain, custom_domain_status, business_name, owner_name, owner_email, owner_phone, business_type_id, theme_id, plan_tier, status, is_demo, trial_ends_on, subscription_ends_on, flagged_content, internal_notes, storage_used_bytes, storage_limit_mb, announcement_text, announcement_enabled, slideshow_interval_sec, logo_text, primary_logo_url, header_logo_url, favicon_url, google_place_id, google_connected, seo, metadata, created_at, updated_at, business_types(key, name, primary_cta, labels), themes(slug, name, layout, typography, colors, radius)";
@@ -421,7 +423,7 @@ export class SupabaseBackendAdapter implements BackendAdapter {
     const { data: tenant, error } = await admin
       .from("tenants")
       .select(
-        "id, subdomain, business_name, plan_tier, status, announcement_text, announcement_enabled, slideshow_interval_sec, logo_text, primary_logo_url, header_logo_url, favicon_url, seo, business_types(key), themes(id, slug, name, layout, typography, colors, radius)"
+        "id, subdomain, business_name, business_type_id, plan_tier, status, announcement_text, announcement_enabled, slideshow_interval_sec, logo_text, primary_logo_url, header_logo_url, favicon_url, seo, business_types(key), themes(id, slug, name, layout, typography, colors, radius)"
       )
       .eq("subdomain", subdomain.toLowerCase())
       .maybeSingle();
@@ -434,8 +436,11 @@ export class SupabaseBackendAdapter implements BackendAdapter {
 
     const today = new Date().toISOString().slice(0, 10);
     const tid = tenant.id as string;
+    const btId = tenant.business_type_id as string;
 
     const [
+      sectionDefsRes,
+      btSectionsRes,
       sectionsRes,
       slidesRes,
       catRes,
@@ -449,7 +454,10 @@ export class SupabaseBackendAdapter implements BackendAdapter {
       revRes,
       features,
     ] = await Promise.all([
-      admin.from("tenant_sections").select("*").eq("tenant_id", tid).eq("enabled", true).order("position"),
+      admin.from("section_definitions").select("*").eq("is_active", true).order("default_position"),
+      admin.from("business_type_sections").select("*").eq("business_type_id", btId).order("default_position"),
+      // Fetch ALL tenant_sections (including enabled=false) so explicit hides override default_enabled=true
+      admin.from("tenant_sections").select("*").eq("tenant_id", tid).order("position"),
       admin.from("slides").select("*").eq("tenant_id", tid).eq("enabled", true).order("position"),
       admin.from("catalogue_items").select("*").eq("tenant_id", tid).eq("available", true).order("position"),
       admin.from("highlights").select("*").eq("tenant_id", tid).eq("enabled", true).lte("active_from", today).gte("active_to", today).order("position"),
@@ -468,6 +476,39 @@ export class SupabaseBackendAdapter implements BackendAdapter {
     const thJoin = tenant.themes as Record<string, unknown> | Array<Record<string, unknown>> | null;
     const theme = (Array.isArray(thJoin) ? thJoin[0] : thJoin) ?? {};
     const galleryRows = (galleryRes.data ?? []) as Array<Record<string, unknown>>;
+
+    const sectionDefinitions: SectionDefinitionRecord[] = (sectionDefsRes.data ?? []).map((d) => ({
+      key: String(d.key),
+      name: String(d.name),
+      description: String(d.description ?? ""),
+      scope: d.scope === "niche" ? "niche" : "core",
+      requiredFeatureKey: d.required_feature_key ? String(d.required_feature_key) : null,
+      isRequired: Boolean(d.is_required),
+      isReorderable: Boolean(d.is_reorderable),
+      positionLock: d.position_lock === "top" || d.position_lock === "bottom" ? d.position_lock : null,
+      defaultPosition: Number(d.default_position ?? 50),
+      isActive: Boolean(d.is_active),
+    }));
+
+    const businessTypeSections: BusinessTypeSectionRecord[] = (btSectionsRes.data ?? []).map((b) => ({
+      businessTypeKey: btKey,
+      sectionKey: String(b.section_key),
+      enabled: Boolean(b.enabled),
+      defaultEnabled: Boolean(b.default_enabled),
+      defaultPosition: Number(b.default_position ?? 50),
+      labelOverride: b.label_override ? String(b.label_override) : null,
+      descriptionOverride: b.description_override ? String(b.description_override) : null,
+      defaultSettings: (b.default_settings ?? {}) as Record<string, unknown>,
+    }));
+
+    const tenantSectionRows = (sectionsRes.data ?? []).map((s) => ({
+      sectionKey: String(s.section_key),
+      title: String(s.title ?? ""),
+      description: String(s.description ?? ""),
+      position: Number(s.position ?? 0),
+      enabled: Boolean(s.enabled),
+      settings: (s.settings ?? {}) as Record<string, unknown>,
+    }));
 
     return {
       tenant: {
@@ -496,7 +537,10 @@ export class SupabaseBackendAdapter implements BackendAdapter {
         radius: String(theme.radius ?? "6px"),
       },
       effectiveFeatures: features,
-      sections: (sectionsRes.data ?? []).map(mapSectionRow),
+      sectionDefinitions,
+      businessTypeSections,
+      tenantSections: tenantSectionRows,
+      sections: (sectionsRes.data ?? []).filter((s) => s.enabled).map(mapSectionRow),
       slides: (slidesRes.data ?? []).map(mapSlideRow),
       catalogue: (catRes.data ?? []).map(mapCatalogueItemRow),
       highlights: (hlRes.data ?? []).map(mapHighlightRow),
@@ -996,20 +1040,62 @@ export class SupabaseBackendAdapter implements BackendAdapter {
         throw mapDatabaseError(profileErr, "Failed to link tenant admin profile.");
       }
 
-      // Seed default website sections + 1 primary branch so Tenant Admin boots ready
-      const sectionOrder = Array.isArray(btRes.data.default_section_order)
+      // Seed tenant_sections from Layer A (business_type_sections + section_definitions)
+      // so new tenants inherit Superadmin-configured labels, descriptions, order & defaultEnabled!
+      const { data: btSectionRows } = await admin
+        .from("business_type_sections")
+        .select(
+          "section_key, default_enabled, default_position, label_override, description_override, default_settings, section_definitions(name, description, is_required)"
+        )
+        .eq("business_type_id", btRes.data.id)
+        .eq("enabled", true)
+        .order("default_position");
+
+      const fallbackLabels = (btRes.data.labels ?? {}) as Record<string, string>;
+      const fallbackOrder = Array.isArray(btRes.data.default_section_order)
         ? (btRes.data.default_section_order as string[])
         : ["hero", "highlights", "catalogue", "schedule", "gallery", "about", "reviews", "faq", "contact"];
-      const labels = (btRes.data.labels ?? {}) as Record<string, string>;
 
-      const sectionRows = sectionOrder.map((key, idx) => ({
-        tenant_id: createdTenantId,
-        section_key: key,
-        title: labels[key] || key.charAt(0).toUpperCase() + key.slice(1),
-        description: "",
-        position: idx,
-        enabled: true,
-      }));
+      const sectionRows =
+        btSectionRows && btSectionRows.length > 0
+          ? btSectionRows.map((row) => {
+              const defJoin = row.section_definitions as
+                | { name?: string; description?: string; is_required?: boolean }
+                | Array<{ name?: string; description?: string; is_required?: boolean }>
+                | null;
+              const def = Array.isArray(defJoin) ? defJoin[0] : defJoin;
+              return {
+                tenant_id: createdTenantId,
+                section_key: String(row.section_key),
+                title: String(row.label_override || def?.name || row.section_key),
+                description: String(row.description_override || def?.description || ""),
+                position: Number(row.default_position ?? 0),
+                enabled: def?.is_required ? true : Boolean(row.default_enabled),
+                settings: (row.default_settings ?? {}) as Record<string, unknown>,
+              };
+            })
+          : fallbackOrder.map((key, idx) => ({
+              tenant_id: createdTenantId,
+              section_key: key,
+              title: fallbackLabels[key] || key.charAt(0).toUpperCase() + key.slice(1),
+              description: "",
+              position: (idx + 1) * 10,
+              enabled: true,
+              settings: {},
+            }));
+
+      const enabledSectionKeys = new Set(
+        sectionRows.map((row) => String(row.section_key))
+      );
+
+      // Clone real, editable starter content from demo-<businessType>
+      // (strictly skips reviews, requests, payments, and demo contact details)
+      const starterBranchMeta = await cloneStarterContentFromDemo(admin, {
+        tenantId: createdTenantId,
+        businessTypeKey: btRes.data.key,
+        businessName: input.businessName,
+        enabledSectionKeys,
+      });
 
       await Promise.all([
         admin.from("tenant_sections").insert(sectionRows),
@@ -1020,6 +1106,8 @@ export class SupabaseBackendAdapter implements BackendAdapter {
           primary_phone: input.ownerPhone,
           whatsapp_number: input.ownerPhone,
           email: input.ownerEmail,
+          hours: starterBranchMeta?.hours ?? "",
+          order_cutoff_note: starterBranchMeta?.orderCutoffNote ?? "",
           is_primary: true,
           position: 0,
         }),
@@ -1490,6 +1578,187 @@ export class SupabaseBackendAdapter implements BackendAdapter {
     return buildTierMatrix(data ?? []);
   }
 
+  async getSectionCatalogMatrix(): Promise<SectionCatalogMatrixData> {
+    const supabase = await createSupabaseServerClient();
+    const [btRes, defRes, mapRes] = await Promise.all([
+      supabase
+        .from("business_types")
+        .select("id, key, name")
+        .eq("is_active", true)
+        .order("sort_order"),
+      supabase
+        .from("section_definitions")
+        .select("*")
+        .order("default_position"),
+      supabase
+        .from("business_type_sections")
+        .select("*, business_types(key)")
+        .order("default_position"),
+    ]);
+
+    if (btRes.error) throw mapDatabaseError(btRes.error, "Failed to load business types.");
+    if (defRes.error) throw mapDatabaseError(defRes.error, "Failed to load section definitions.");
+    if (mapRes.error) throw mapDatabaseError(mapRes.error, "Failed to load section mappings.");
+
+    return {
+      businessTypes: (btRes.data ?? []).map((b) => ({
+        id: String(b.id),
+        key: String(b.key),
+        name: String(b.name),
+      })),
+      definitions: (defRes.data ?? []).map((d) => ({
+        key: String(d.key),
+        name: String(d.name),
+        description: String(d.description ?? ""),
+        scope: d.scope === "niche" ? "niche" : "core",
+        requiredFeatureKey: d.required_feature_key ? String(d.required_feature_key) : null,
+        isRequired: Boolean(d.is_required),
+        isReorderable: Boolean(d.is_reorderable),
+        positionLock: d.position_lock === "top" || d.position_lock === "bottom" ? d.position_lock : null,
+        defaultPosition: Number(d.default_position ?? 50),
+        isActive: Boolean(d.is_active),
+      })),
+      mappings: (mapRes.data ?? []).map((m) => {
+        const btJoin = m.business_types as { key?: string } | Array<{ key?: string }> | null;
+        const btKey = Array.isArray(btJoin) ? btJoin[0]?.key ?? "" : btJoin?.key ?? "";
+        return {
+          businessTypeKey: btKey,
+          sectionKey: String(m.section_key),
+          enabled: Boolean(m.enabled),
+          defaultEnabled: Boolean(m.default_enabled),
+          defaultPosition: Number(m.default_position ?? 50),
+          labelOverride: m.label_override ? String(m.label_override) : null,
+          descriptionOverride: m.description_override ? String(m.description_override) : null,
+          defaultSettings: (m.default_settings ?? {}) as Record<string, unknown>,
+        };
+      }),
+    };
+  }
+
+  async upsertBusinessTypeSection(
+    actor: SessionProfile,
+    input: {
+      businessTypeKey: string;
+      sectionKey: string;
+      enabled: boolean;
+      defaultEnabled?: boolean;
+      defaultPosition?: number;
+      labelOverride?: string | null;
+      descriptionOverride?: string | null;
+      defaultSettings?: Record<string, unknown>;
+    }
+  ): Promise<SectionCatalogMatrixData> {
+    const supabase = await createSupabaseServerClient();
+    const [btRes, defRes] = await Promise.all([
+      supabase
+        .from("business_types")
+        .select("id, name")
+        .eq("key", input.businessTypeKey)
+        .maybeSingle(),
+      supabase
+        .from("section_definitions")
+        .select("key, is_required, default_position")
+        .eq("key", input.sectionKey)
+        .maybeSingle(),
+    ]);
+
+    if (!btRes.data) throw notFound("Business type not found.");
+    if (!defRes.data) throw notFound("Section definition not found.");
+    if (defRes.data.is_required && !input.enabled) {
+      throw badRequest(`"${input.sectionKey}" is required and cannot be removed.`);
+    }
+
+    const { data: existing } = await supabase
+      .from("business_type_sections")
+      .select("*")
+      .eq("business_type_id", btRes.data.id)
+      .eq("section_key", input.sectionKey)
+      .maybeSingle();
+
+    const row = {
+      business_type_id: btRes.data.id,
+      section_key: input.sectionKey,
+      enabled: input.enabled,
+      default_enabled:
+        input.defaultEnabled ?? (existing ? Boolean(existing.default_enabled) : true),
+      default_position:
+        input.defaultPosition ??
+        (existing ? Number(existing.default_position) : Number(defRes.data.default_position ?? 50)),
+      label_override:
+        input.labelOverride !== undefined
+          ? input.labelOverride
+          : existing?.label_override ?? null,
+      description_override:
+        input.descriptionOverride !== undefined
+          ? input.descriptionOverride
+          : existing?.description_override ?? null,
+      default_settings:
+        input.defaultSettings !== undefined
+          ? input.defaultSettings
+          : (existing?.default_settings ?? {}),
+    };
+
+    const { error } = await supabase
+      .from("business_type_sections")
+      .upsert(row, { onConflict: "business_type_id,section_key" });
+    if (error) throw mapDatabaseError(error, "Failed to save section mapping.");
+
+    await this.writeAuditLog({
+      actorId: actor.id,
+      actorName: actor.name,
+      actorRole: actor.role,
+      tenantId: null,
+      tenantLabel: `Business Type: ${btRes.data.name}`,
+      action: input.enabled
+        ? `Section "${input.sectionKey}" enabled`
+        : `Section "${input.sectionKey}" removed`,
+      metadata: {
+        businessType: input.businessTypeKey,
+        sectionKey: input.sectionKey,
+        defaultEnabled: row.default_enabled,
+        labelOverride: row.label_override,
+      },
+    });
+
+    return this.getSectionCatalogMatrix();
+  }
+
+  async reorderBusinessTypeSections(
+    actor: SessionProfile,
+    businessTypeKey: string,
+    orderedSectionKeys: string[]
+  ): Promise<SectionCatalogMatrixData> {
+    const supabase = await createSupabaseServerClient();
+    const { data: bt } = await supabase
+      .from("business_types")
+      .select("id, name")
+      .eq("key", businessTypeKey)
+      .maybeSingle();
+    if (!bt) throw notFound("Business type not found.");
+
+    await Promise.all(
+      orderedSectionKeys.map((sectionKey, idx) =>
+        supabase
+          .from("business_type_sections")
+          .update({ default_position: (idx + 1) * 10 })
+          .eq("business_type_id", bt.id)
+          .eq("section_key", sectionKey)
+      )
+    );
+
+    await this.writeAuditLog({
+      actorId: actor.id,
+      actorName: actor.name,
+      actorRole: actor.role,
+      tenantId: null,
+      tenantLabel: `Business Type: ${bt.name}`,
+      action: "Business type sections reordered",
+      metadata: { order: orderedSectionKeys.join(" → ") },
+    });
+
+    return this.getSectionCatalogMatrix();
+  }
+
   async listStaff(): Promise<StaffMemberRecord[]> {
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase
@@ -1666,7 +1935,10 @@ export class SupabaseBackendAdapter implements BackendAdapter {
     if (error) throw mapDatabaseError(error, "Failed to load tenant workspace.");
     if (!tenant) throw notFound("Tenant workspace not found.");
 
+    const btId = String(tenant.business_type_id);
     const [
+      sectionDefsRes,
+      btSectionsRes,
       sectionsRes,
       slidesRes,
       catRes,
@@ -1683,6 +1955,8 @@ export class SupabaseBackendAdapter implements BackendAdapter {
       profRes,
       effectiveFeatures,
     ] = await Promise.all([
+      admin.from("section_definitions").select("*").eq("is_active", true).order("default_position"),
+      admin.from("business_type_sections").select("*").eq("business_type_id", btId).order("default_position"),
       admin.from("tenant_sections").select("*").eq("tenant_id", tenantId).order("position"),
       admin.from("slides").select("*").eq("tenant_id", tenantId).order("position"),
       admin.from("catalogue_items").select("*").eq("tenant_id", tenantId).order("position"),
@@ -1710,6 +1984,31 @@ export class SupabaseBackendAdapter implements BackendAdapter {
     const primaryBranch = branches.find((b) => b.isPrimary) ?? branches[0];
     const galleryRows = (galleryRes.data ?? []) as Array<Record<string, unknown>>;
     const lastPay = payRes.data?.[0];
+    const seoObj = (tenant.seo ?? {}) as Record<string, unknown>;
+
+    const sectionDefinitions: SectionDefinitionRecord[] = (sectionDefsRes.data ?? []).map((d) => ({
+      key: String(d.key),
+      name: String(d.name),
+      description: String(d.description ?? ""),
+      scope: d.scope === "niche" ? "niche" : "core",
+      requiredFeatureKey: d.required_feature_key ? String(d.required_feature_key) : null,
+      isRequired: Boolean(d.is_required),
+      isReorderable: Boolean(d.is_reorderable),
+      positionLock: d.position_lock === "top" || d.position_lock === "bottom" ? d.position_lock : null,
+      defaultPosition: Number(d.default_position ?? 50),
+      isActive: Boolean(d.is_active),
+    }));
+
+    const businessTypeSections: BusinessTypeSectionRecord[] = (btSectionsRes.data ?? []).map((b) => ({
+      businessTypeKey: btKey,
+      sectionKey: String(b.section_key),
+      enabled: Boolean(b.enabled),
+      defaultEnabled: Boolean(b.default_enabled),
+      defaultPosition: Number(b.default_position ?? 50),
+      labelOverride: b.label_override ? String(b.label_override) : null,
+      descriptionOverride: b.description_override ? String(b.description_override) : null,
+      defaultSettings: (b.default_settings ?? {}) as Record<string, unknown>,
+    }));
 
     return {
       id: String(tenant.id),
@@ -1735,6 +2034,8 @@ export class SupabaseBackendAdapter implements BackendAdapter {
       faviconUrl: tenant.favicon_url ? String(tenant.favicon_url) : null,
       googlePlaceId: String(tenant.google_place_id ?? ""),
       googleConnected: Boolean(tenant.google_connected),
+      seoDescription: typeof seoObj.description === "string" ? seoObj.description : "",
+      primaryBranchId: primaryBranch?.id ?? null,
       contact: {
         address: primaryBranch?.address ?? "",
         primaryPhone: primaryBranch?.phone ?? String(tenant.owner_phone ?? ""),
@@ -1746,14 +2047,10 @@ export class SupabaseBackendAdapter implements BackendAdapter {
         youtube: primaryBranch?.socialLinks?.youtube ?? "",
         orderCutoffNote: primaryBranch?.orderCutoffNote ?? "",
       },
-      branches: branches.map((b) => ({
-        id: b.id,
-        name: b.name,
-        address: b.address,
-        phone: b.phone,
-        hours: b.hours,
-      })),
+      branches,
       sections: (sectionsRes.data ?? []).map(mapSectionRow),
+      sectionDefinitions,
+      businessTypeSections,
       desktopSlides: slides.filter((s) => s.device === "desktop"),
       mobileSlides: slides.filter((s) => s.device === "mobile"),
       catalogue: (catRes.data ?? []).map(mapCatalogueItemRow),
@@ -1946,15 +2243,21 @@ export class SupabaseBackendAdapter implements BackendAdapter {
     folder: string,
     file: File
   ): Promise<UploadedMediaResult> {
-    const ext = ALLOWED_MIME_TYPES[file.type];
-    if (!ext) {
-      throw badRequest("Only JPEG, PNG, WebP, and GIF images are allowed.");
-    }
     if (file.size <= 0) {
       throw badRequest("Uploaded file is empty.");
     }
     if (file.size > MAX_UPLOAD_BYTES) {
       throw payloadTooLarge("Image must be 5 MB or smaller.");
+    }
+
+    // Security: verify REAL file magic bytes (never trust client file.type or extension).
+    // Explicitly blocks SVG/HTML/XML scripts and spoofed MIME types.
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const detected = detectImageMagicType(bytes);
+    if (!detected) {
+      throw badRequest(
+        "Invalid image file. Only genuine JPEG, PNG, WebP, and GIF images are allowed (SVG is blocked)."
+      );
     }
 
     const admin = createSupabaseAdminClient();
@@ -1974,13 +2277,12 @@ export class SupabaseBackendAdapter implements BackendAdapter {
       );
     }
 
-    const objectPath = `${tenantId}/${folder}/${randomUUID()}.${ext}`;
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    const objectPath = `${tenantId}/${folder}/${randomUUID()}.${detected.ext}`;
 
     const { error: uploadErr } = await admin.storage
       .from(MEDIA_BUCKET)
       .upload(objectPath, bytes, {
-        contentType: file.type,
+        contentType: detected.mime,
         upsert: false,
       });
 
@@ -2007,12 +2309,10 @@ export class SupabaseBackendAdapter implements BackendAdapter {
   }
 
   async deleteTenantMedia(tenantId: string, objectPath: string): Promise<void> {
-    if (!objectPath.startsWith(`${tenantId}/`) || objectPath.includes("..")) {
-      throw forbidden("Invalid media path for this tenant.");
-    }
+    const safePath = validateTenantMediaPath(tenantId, objectPath);
 
     const admin = createSupabaseAdminClient();
-    const parts = objectPath.split("/");
+    const parts = safePath.split("/");
     const fileName = parts.pop() ?? "";
     const folderPath = parts.join("/");
 

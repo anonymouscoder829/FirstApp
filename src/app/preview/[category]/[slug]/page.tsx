@@ -1,9 +1,10 @@
-// Temporary preview route — delete src/app/preview and src/data/mocks once tenant routing is live.
 import { notFound } from "next/navigation";
-import { demoSites } from "@/data/mocks/demo-sites";
-import { SiteRenderer } from "@/features/site-renderer";
-import { categoryLabels, getTemplate, templates } from "@/templates";
+import { SectionEngineRenderer } from "@/features/site-renderer";
+import { getBackend } from "@/server/db";
+import { categoryLabels, getTemplate } from "@/templates";
 import { PreviewFloatingBar } from "./PreviewFloatingBar";
+
+export const dynamic = "force-dynamic";
 
 interface PreviewPageProps {
   params: Promise<{
@@ -12,13 +13,12 @@ interface PreviewPageProps {
   }>;
 }
 
-export function generateStaticParams() {
-  return templates.map((tpl) => ({
-    category: tpl.category,
-    slug: tpl.slug,
-  }));
-}
-
+/**
+ * Real Demo Parity Preview:
+ * Renders the REAL database-backed `demo-<category>` tenant through the exact
+ * same Plugin-Based Section Engine (`SectionEngineRenderer`) as live customer
+ * sites, applying only the requested theme tokens (`slug`).
+ */
 export default async function TemplatePreviewPage({ params }: PreviewPageProps) {
   const { category, slug } = await params;
   const template = getTemplate(category, slug);
@@ -27,9 +27,22 @@ export default async function TemplatePreviewPage({ params }: PreviewPageProps) 
     notFound();
   }
 
+  let storefront;
+  try {
+    storefront = await getBackend().getPublicStorefrontBySubdomain(
+      `demo-${template.category}`
+    );
+  } catch {
+    notFound();
+  }
+
   return (
     <>
-      <SiteRenderer template={template} data={demoSites[template.category]} />
+      <SectionEngineRenderer
+        template={template}
+        storefront={storefront}
+        isPreview
+      />
 
       <PreviewFloatingBar
         category={template.category}

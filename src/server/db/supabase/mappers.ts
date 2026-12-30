@@ -200,6 +200,7 @@ export function mapCatalogueItemRow(row: Record<string, unknown>): TenantCatalog
     price: String(row.price_display ?? ""),
     description: String(row.description ?? ""),
     badge: row.badge ? String(row.badge) : undefined,
+    imageUrl: row.image_url ? String(row.image_url) : null,
     available: Boolean(row.available),
     weight: typeof attrs.weight === "string" ? attrs.weight : undefined,
     dietaryTag:
@@ -217,6 +218,7 @@ export function mapHighlightRow(row: Record<string, unknown>): TenantHighlightIt
     title: String(row.title ?? ""),
     body: String(row.body ?? ""),
     priceTag: row.price_tag ? String(row.price_tag) : undefined,
+    imageUrl: row.image_url ? String(row.image_url) : null,
     activeFrom: String(row.active_from ?? ""),
     activeTo: String(row.active_to ?? ""),
     enabled: Boolean(row.enabled),
@@ -269,7 +271,7 @@ export function mapAboutBlockRow(
   const bt = String(row.block_type ?? "text");
   return {
     id: String(row.id),
-    type: bt === "heading" || bt === "video" ? bt : "text",
+    type: bt === "heading" || bt === "image" || bt === "video" ? bt : "text",
     content: String(row.content ?? ""),
     mediaUrl: row.media_url ? String(row.media_url) : null,
   };
@@ -335,7 +337,8 @@ export function mapRequestRow(row: Record<string, unknown>): TenantRequestItem {
     typeLabel: String(row.request_type ?? "Enquiry"),
     summary: String(row.summary ?? ""),
     details,
-    status: st === "replied" || st === "done" ? st : "new",
+    status: st === "replied" || st === "done" || st === "archived" ? st : "new",
+    internalNote: row.internal_note ? String(row.internal_note) : "",
     createdAt: String(row.created_at ?? ""),
   };
 }

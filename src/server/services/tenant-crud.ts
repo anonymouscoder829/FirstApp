@@ -1,16 +1,22 @@
 import "server-only";
 
+import { revalidatePath } from "next/cache";
 import type { ZodTypeAny, output as ZodOutput } from "zod";
-import { AppError, validationError } from "@/lib/api/errors";
+import { validationError } from "@/lib/api/errors";
 import {
   apiCreated,
   apiOk,
   parseJsonBody,
   withApiHandler,
 } from "@/lib/api/response";
+import { assertSameOrigin } from "@/lib/api/security";
 import { uuidSchema } from "@/lib/api/schemas/admin";
 import { parseSubdomainFromHost } from "@/lib/tenant/host";
 import { getBackend } from "@/server/db";
+import {
+  assertTenantCanManageSection,
+  assertTenantFeatureEnabled,
+} from "@/server/security/capabilities";
 import { requireTenantAccess } from "@/server/security/session";
 
 /**
@@ -36,12 +42,28 @@ export async function resolveTenantContext(request: Request) {
   });
 }
 
+export function revalidateTenantSite(subdomain: string | null | undefined) {
+  if (!subdomain) return;
+  try {
+    revalidatePath(`/site/${subdomain}`);
+    if (subdomain.startsWith("demo-")) {
+      revalidatePath("/preview", "layout");
+    }
+  } catch {
+    // Non-fatal outside request context
+  }
+}
+
 interface CrudConfig<
   TCreateSchema extends ZodTypeAny,
   TUpdateSchema extends ZodTypeAny,
   TOut,
 > {
   table: string;
+  /** Section plugin key enforced via Layer A + Layer B on EVERY mutation. */
+  sectionKey: string;
+  /** Optional extra Layer-B feature flag required for all access. */
+  requiredFeatureKey?: string;
   createSchema: TCreateSchema;
   updateSchema: TUpdateSchema;
   orderBy?: string;
@@ -59,6 +81,7 @@ interface CrudConfig<
     tenantId: string,
     input: ZodOutput<TCreateSchema>
   ) => Promise<void>;
+  beforeDelete?: (tenantId: string, id: string) => Promise<void>;
 }
 
 export function createTenantCrudHandlers<
@@ -67,7 +90,18 @@ export function createTenantCrudHandlers<
   TOut,
 >(config: CrudConfig<TCreateSchema, TUpdateSchema, TOut>) {
   const GET = withApiHandler(async (request: Request) => {
-    const { tenantId } = await resolveTenantContext(request);
+    const { tenantId, isImpersonating } = await resolveTenantContext(request);
+    await assertTenantCanManageSection(tenantId, config.sectionKey, {
+      isImpersonating,
+      requireWritable: false,
+    });
+    if (config.requiredFeatureKey) {
+      await assertTenantFeatureEnabled(
+        tenantId,
+        config.requiredFeatureKey,
+        `Upgrade your plan to access "${config.sectionKey}".`
+      );
+    }
     const status = new URL(request.url).searchParams.get("status") ?? undefined;
     const rows = await getBackend().listContentRows(tenantId, config.table, {
       status,
@@ -78,7 +112,18 @@ export function createTenantCrudHandlers<
   });
 
   const POST = withApiHandler(async (request: Request) => {
-    const { tenantId } = await resolveTenantContext(request);
+    assertSameOrigin(request);
+    const { tenantId, isImpersonating } = await resolveTenantContext(request);
+    const caps = await assertTenantCanManageSection(tenantId, config.sectionKey, {
+      isImpersonating,
+    });
+    if (config.requiredFeatureKey) {
+      await assertTenantFeatureEnabled(
+        tenantId,
+        config.requiredFeatureKey,
+        `Upgrade your plan to add "${config.sectionKey}" items.`
+      );
+    }
     const body = await parseJsonBody(request, config.createSchema);
     if (config.beforeCreate) {
       await config.beforeCreate(tenantId, body);
@@ -89,12 +134,24 @@ export function createTenantCrudHandlers<
       config.table,
       dbValues
     );
+    revalidateTenantSite(caps.subdomain);
     return apiCreated(config.mapRow(created));
   });
 
   const PATCH = withApiHandler(
     async (request: Request, ctx: { params: Promise<{ id: string }> }) => {
-      const { tenantId } = await resolveTenantContext(request);
+      assertSameOrigin(request);
+      const { tenantId, isImpersonating } = await resolveTenantContext(request);
+      const caps = await assertTenantCanManageSection(tenantId, config.sectionKey, {
+        isImpersonating,
+      });
+      if (config.requiredFeatureKey) {
+        await assertTenantFeatureEnabled(
+          tenantId,
+          config.requiredFeatureKey,
+          `Upgrade your plan to update "${config.sectionKey}".`
+        );
+      }
       const { id } = await ctx.params;
       if (!uuidSchema.safeParse(id).success) {
         throw validationError("Invalid item identifier.");
@@ -110,18 +167,34 @@ export function createTenantCrudHandlers<
         id,
         patch
       );
+      revalidateTenantSite(caps.subdomain);
       return apiOk(config.mapRow(updated));
     }
   );
 
   const DELETE = withApiHandler(
     async (request: Request, ctx: { params: Promise<{ id: string }> }) => {
-      const { tenantId } = await resolveTenantContext(request);
+      assertSameOrigin(request);
+      const { tenantId, isImpersonating } = await resolveTenantContext(request);
+      const caps = await assertTenantCanManageSection(tenantId, config.sectionKey, {
+        isImpersonating,
+      });
+      if (config.requiredFeatureKey) {
+        await assertTenantFeatureEnabled(
+          tenantId,
+          config.requiredFeatureKey,
+          `Upgrade your plan to delete "${config.sectionKey}" items.`
+        );
+      }
       const { id } = await ctx.params;
       if (!uuidSchema.safeParse(id).success) {
         throw validationError("Invalid item identifier.");
       }
+      if (config.beforeDelete) {
+        await config.beforeDelete(tenantId, id);
+      }
       await getBackend().deleteContentRow(tenantId, config.table, id);
+      revalidateTenantSite(caps.subdomain);
       return apiOk({ deletedId: id });
     }
   );
@@ -134,8 +207,5 @@ export async function assertTenantFeature(
   featureKey: string,
   message: string
 ): Promise<void> {
-  const features = await getBackend().getTenantEffectiveFeatures(tenantId);
-  if (!features[featureKey]) {
-    throw new AppError(403, "FEATURE_DISABLED", message);
-  }
+  await assertTenantFeatureEnabled(tenantId, featureKey, message);
 }

@@ -114,6 +114,35 @@ export const updateTierFeatureSchema = z.object({
   enabled: z.boolean(),
 });
 
+export const upsertBusinessTypeSectionSchema = z.object({
+  businessTypeKey: businessTypeSchema,
+  sectionKey: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z][a-z0-9_]{1,48}$/, "Invalid section key."),
+  enabled: z.boolean(),
+  defaultEnabled: z.boolean().optional(),
+  defaultPosition: z.number().int().min(0).max(1000).optional(),
+  labelOverride: z.string().trim().max(120).nullable().optional(),
+  descriptionOverride: z.string().trim().max(400).nullable().optional(),
+  defaultSettings: z.record(z.string(), z.unknown()).optional(),
+});
+
+export const reorderBusinessTypeSectionsSchema = z.object({
+  businessTypeKey: businessTypeSchema,
+  orderedSectionKeys: z
+    .array(
+      z
+        .string()
+        .trim()
+        .toLowerCase()
+        .regex(/^[a-z][a-z0-9_]{1,48}$/)
+    )
+    .min(1)
+    .max(60),
+});
+
 export const createStaffSchema = z.object({
   name: z.string().trim().min(2, "Name is required.").max(120),
   email: z.string().trim().toLowerCase().email("Enter a valid email address."),

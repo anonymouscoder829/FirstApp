@@ -6,57 +6,107 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
-import {
-  readStorageJson,
-  removeStorageKey,
-  writeStorageJson,
-} from "@/lib/storage";
+import { ApiClientError, apiRequest } from "@/lib/api/client";
+import { getLiveTenantUrl } from "@/lib/tenant/url";
 import { getTemplate, templatesByCategory } from "@/templates";
 import type { BusinessCategory, TemplateConfig } from "@/types/template";
-import { createInitialTenantWorkspaces } from "../data/mock-tenant-admin";
 import type { TenantWorkspaceData } from "../types";
 
-const STATE_KEY = "elite_tenant_admin_state_v1";
-const SESSION_KEY = "elite_tenant_admin_session_v1";
+export interface PublicTenantBranding {
+  subdomain: string;
+  businessName: string;
+  logoText: string;
+  primaryLogoUrl: string | null;
+  headerLogoUrl: string | null;
+  status: "trial" | "active" | "inactive";
+  businessType: BusinessCategory;
+  themeSlug: string;
+}
+
+export type MediaFolder =
+  | "logos"
+  | "slides"
+  | "catalogue"
+  | "gallery"
+  | "highlights"
+  | "team"
+  | "about";
 
 interface TenantAdminContextValue {
   hydrated: boolean;
-  activeCategory: BusinessCategory | null;
+  loading: boolean;
   workspace: TenantWorkspaceData | null;
   template: TemplateConfig | null;
-  workspaces: Record<BusinessCategory, TenantWorkspaceData>;
+  branding: PublicTenantBranding | null;
+  brandingError: string | null;
+  isImpersonating: boolean;
+  passwordChangeRequired: boolean;
+  previewVersion: number;
+  bumpPreview: () => void;
+  liveSiteUrl: string;
+  sessionMessage: string | null;
   toast: string | null;
   dismissToast: () => void;
   showToast: (message: string) => void;
-  loginByEmail: (
+  login: (
     email: string,
     password: string
-  ) => { ok: true } | { ok: false; error: string };
-  loginAsDemoCategory: (category: BusinessCategory) => void;
-  logout: () => void;
-  switchDemoCategory: (category: BusinessCategory) => void;
-  switchPreviewTheme: (themeSlug: string) => void;
-  updateWorkspace: (
-    updater: (prev: TenantWorkspaceData) => TenantWorkspaceData,
-    toastMessage?: string
-  ) => void;
-  resetDemoData: () => void;
-  hasFeature: (key: "google_reviews" | "whatsapp_share" | "extra_branches") => boolean;
+  ) => Promise<{ ok: true } | { ok: false; error: string }>;
+  logout: () => Promise<void>;
+  refreshWorkspace: () => Promise<void>;
+  changePassword: (newPassword: string) => Promise<{ ok: true } | { ok: false; error: string }>;
+  /** Strictly enforces Layer A (BT sections) + Layer B (plan features) in UI. */
+  canManageSection: (sectionKey: string) => boolean;
+  hasFeature: (key: string) => boolean;
+  /** Authenticated, impersonation-aware API helper with 401/403 safety handling. */
+  tenantApi: <T>(path: string, options?: RequestInit) => Promise<T>;
+  uploadMedia: (
+    folder: MediaFolder,
+    file: File
+  ) => Promise<{ publicUrl: string; path: string } | null>;
+  deleteMediaByUrl: (url: string | null | undefined) => Promise<void>;
+  /** Updates local React state slice after a confirmed API mutation (never writes localStorage). */
+  patchWorkspace: (updater: (prev: TenantWorkspaceData) => TenantWorkspaceData) => void;
 }
 
 const TenantAdminContext = createContext<TenantAdminContextValue | null>(null);
 
+function extractSubdomainFromLocation(): string | null {
+  if (typeof window === "undefined") return null;
+  const host = window.location.hostname.toLowerCase();
+  if (host.endsWith(".localhost")) {
+    const slug = host.slice(0, -".localhost".length);
+    return slug && !slug.includes(".") ? slug : null;
+  }
+  const primary = (process.env.NEXT_PUBLIC_PRIMARY_DOMAIN || "elite.com").toLowerCase();
+  if (host.endsWith(`.${primary}`)) {
+    const slug = host.slice(0, -(primary.length + 1));
+    if (slug && !slug.includes(".") && !["www", "admin", "super", "api", "app"].includes(slug)) {
+      return slug;
+    }
+  }
+  const params = new URLSearchParams(window.location.search);
+  return params.get("tenant")?.trim().toLowerCase() || null;
+}
+
 export function TenantAdminProvider({ children }: { children: ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
-  const [workspaces, setWorkspaces] = useState<
-    Record<BusinessCategory, TenantWorkspaceData>
-  >(() => createInitialTenantWorkspaces());
-  const [activeCategory, setActiveCategory] =
-    useState<BusinessCategory | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [workspace, setWorkspace] = useState<TenantWorkspaceData | null>(null);
+  const [branding, setBranding] = useState<PublicTenantBranding | null>(null);
+  const [brandingError, setBrandingError] = useState<string | null>(null);
+  const [passwordChangeRequired, setPasswordChangeRequired] = useState(false);
+  const [previewVersion, setPreviewVersion] = useState(0);
+  const [sessionMessage, setSessionMessage] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  // Used strictly when a platform admin opens `/tenant-admin?tenantId=<uuid>&tenant=<slug>`
+  const impersonateTenantIdRef = useRef<string | null>(null);
+  const hostSubdomainRef = useRef<string | null>(null);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -68,76 +118,291 @@ export function TenantAdminProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!toast) return;
-    const t = window.setTimeout(() => setToast(null), 2600);
+    const t = window.setTimeout(() => setToast(null), 3200);
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  // Safe hydration from versioned localStorage + optional ?tenant= query.
-  useEffect(() => {
-    const stored = readStorageJson<Record<
-      BusinessCategory,
-      TenantWorkspaceData
-    > | null>(STATE_KEY, null);
-    if (stored?.bakery && stored?.gym && stored?.salon) {
-      setWorkspaces(stored);
-    }
-
-    const params = new URLSearchParams(window.location.search);
-    const tenantParam = params.get("tenant")?.toLowerCase();
-    const typeParam = params.get("type")?.toLowerCase();
-    const themeParam = params.get("theme")?.toLowerCase();
-
-    let resolvedCategory: BusinessCategory | null = null;
-    if (
-      typeParam === "bakery" ||
-      typeParam === "gym" ||
-      typeParam === "salon"
-    ) {
-      resolvedCategory = typeParam;
-    } else if (tenantParam === "hk" || tenantParam === "bakery") {
-      resolvedCategory = "bakery";
-    } else if (tenantParam === "ironfit" || tenantParam === "gym") {
-      resolvedCategory = "gym";
-    } else if (tenantParam === "lumi" || tenantParam === "salon") {
-      resolvedCategory = "salon";
-    } else {
-      const savedCategory = readStorageJson<BusinessCategory | null>(
-        SESSION_KEY,
-        null
-      );
-      if (
-        savedCategory === "bakery" ||
-        savedCategory === "gym" ||
-        savedCategory === "salon"
-      ) {
-        resolvedCategory = savedCategory;
-      }
-    }
-
-    if (resolvedCategory) {
-      setActiveCategory(resolvedCategory);
-      if (
-        themeParam &&
-        templatesByCategory[resolvedCategory].some((t) => t.slug === themeParam)
-      ) {
-        const cat = resolvedCategory;
-        setWorkspaces((prev) => ({
-          ...prev,
-          [cat]: { ...prev[cat], themeSlug: themeParam },
-        }));
-      }
-    }
-
-    setHydrated(true);
+  const appendScopeQuery = useCallback((path: string): string => {
+    const impId = impersonateTenantIdRef.current;
+    if (!impId) return path;
+    const sep = path.includes("?") ? "&" : "?";
+    return `${path}${sep}tenantId=${encodeURIComponent(impId)}`;
   }, []);
 
+  const loadWorkspace = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await apiRequest<TenantWorkspaceData>(
+        appendScopeQuery("/api/tenant/workspace")
+      );
+      setWorkspace(res.data);
+      setPasswordChangeRequired(false);
+      setSessionMessage(null);
+      return true;
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 401) {
+        setWorkspace(null);
+        setPasswordChangeRequired(false);
+        return false;
+      }
+      if (err instanceof ApiClientError && err.code === "PASSWORD_CHANGE_REQUIRED") {
+        // Keep workspace strictly null until temporary password is replaced
+        setWorkspace(null);
+        setPasswordChangeRequired(true);
+        setSessionMessage(null);
+        return false;
+      }
+      showToast(
+        err instanceof Error ? err.message : "Could not load your website data."
+      );
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  }, [appendScopeQuery, showToast]);
+
+  // Bootstrap: read host subdomain branding (for pre-login theme lock) + check live session
   useEffect(() => {
-    if (!hydrated) return;
-    writeStorageJson(STATE_KEY, workspaces);
-  }, [hydrated, workspaces]);
+    let active = true;
+    (async () => {
+      const params = new URLSearchParams(window.location.search);
+      const queryTenantId = params.get("tenantId")?.trim() || null;
+      impersonateTenantIdRef.current = queryTenantId;
+      const slug = extractSubdomainFromLocation();
+      hostSubdomainRef.current = slug;
 
-  const workspace = activeCategory ? workspaces[activeCategory] : null;
+      if (slug) {
+        try {
+          const bRes = await apiRequest<PublicTenantBranding>(
+            `/api/public/sites/${encodeURIComponent(slug)}/branding`
+          );
+          if (active) setBranding(bRes.data);
+        } catch (err) {
+          if (active) {
+            setBrandingError(
+              err instanceof ApiClientError
+                ? err.message
+                : "Could not locate this business portal."
+            );
+          }
+        }
+      }
 
+      // Check existing server session cookie
+      try {
+        await loadWorkspace();
+      } catch {
+        // Not signed in
+      } finally {
+        if (active) setHydrated(true);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [loadWorkspace]);
+
+  const tenantApi = useCallback(
+    async <T,>(path: string, options?: RequestInit): Promise<T> => {
+      try {
+        const res = await apiRequest<T>(appendScopeQuery(path), options);
+        return res.data;
+      } catch (err) {
+        if (err instanceof ApiClientError) {
+          if (err.status === 401) {
+            setWorkspace(null);
+            setPasswordChangeRequired(false);
+            setSessionMessage("Your session expired. Please sign in again.");
+          } else if (err.code === "PASSWORD_CHANGE_REQUIRED") {
+            setWorkspace(null);
+            setPasswordChangeRequired(true);
+          } else if (
+            err.code === "SECTION_DISABLED" ||
+            err.code === "FEATURE_DISABLED"
+          ) {
+            showToast(err.message);
+            void loadWorkspace();
+          } else {
+            showToast(err.message);
+          }
+        } else {
+          showToast("Request failed. Please try again.");
+        }
+        throw err;
+      }
+    },
+    [appendScopeQuery, loadWorkspace, showToast]
+  );
+
+  const login = useCallback(
+    async (email: string, password: string) => {
+      try {
+        const res = await apiRequest<{ user: { mustChangePassword?: boolean } }>(
+          "/api/auth/login",
+          {
+            method: "POST",
+            body: JSON.stringify({
+              email: email.trim().toLowerCase(),
+              password,
+              scope: "tenant",
+              subdomain: hostSubdomainRef.current ?? undefined,
+            }),
+          }
+        );
+        impersonateTenantIdRef.current = null;
+        setSessionMessage(null);
+        if (res.data?.user?.mustChangePassword) {
+          // Do not fetch workspace yet (strictly gated until password is changed)
+          setWorkspace(null);
+          setPasswordChangeRequired(true);
+        } else {
+          setPasswordChangeRequired(false);
+          await loadWorkspace();
+        }
+        return { ok: true as const };
+      } catch (err) {
+        return {
+          ok: false as const,
+          error:
+            err instanceof ApiClientError
+              ? err.message
+              : "Invalid email or password.",
+        };
+      }
+    },
+    [loadWorkspace]
+  );
+
+  const logout = useCallback(async () => {
+    try {
+      await apiRequest("/api/auth/logout", { method: "POST" });
+    } finally {
+      impersonateTenantIdRef.current = null;
+      setWorkspace(null);
+      setPasswordChangeRequired(false);
+    }
+  }, []);
+
+  const refreshWorkspace = useCallback(async () => {
+    await loadWorkspace();
+    showToast("Synced with live website");
+  }, [loadWorkspace, showToast]);
+
+  const changePassword = useCallback(
+    async (newPassword: string) => {
+      try {
+        await apiRequest("/api/auth/change-password", {
+          method: "POST",
+          body: JSON.stringify({ newPassword }),
+        });
+        setPasswordChangeRequired(false);
+        setWorkspace((prev) =>
+          prev ? { ...prev, mustChangePassword: false } : prev
+        );
+        await loadWorkspace();
+        showToast("Your password has been updated");
+        return { ok: true as const };
+      } catch (err) {
+        return {
+          ok: false as const,
+          error:
+            err instanceof ApiClientError
+              ? err.message
+              : "Could not update password.",
+        };
+      }
+    },
+    [loadWorkspace, showToast]
+  );
+
+  const uploadMedia = useCallback(
+    async (
+      folder: MediaFolder,
+      file: File
+    ): Promise<{ publicUrl: string; path: string } | null> => {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("folder", folder);
+
+      try {
+        const res = await tenantApi<{
+          publicUrl: string;
+          path: string;
+          storageUsedBytes: number;
+        }>("/api/tenant/media/upload", {
+          method: "POST",
+          body: formData,
+        });
+        setWorkspace((prev) =>
+          prev ? { ...prev, storageUsedBytes: res.storageUsedBytes } : prev
+        );
+        return { publicUrl: res.publicUrl, path: res.path };
+      } catch {
+        return null;
+      }
+    },
+    [tenantApi]
+  );
+
+  const deleteMediaByUrl = useCallback(
+    async (url: string | null | undefined) => {
+      if (!url || !workspace) return;
+      const marker = "/storage/v1/object/public/tenant-media/";
+      const idx = url.indexOf(marker);
+      if (idx === -1) return;
+      const objectPath = url.slice(idx + marker.length).split("?")[0] ?? "";
+      if (!objectPath.startsWith(`${workspace.id}/`)) return;
+
+      try {
+        await apiRequest(
+          appendScopeQuery(`/api/tenant/media/${objectPath}`),
+          { method: "DELETE" }
+        );
+      } catch {
+        // Best-effort orphan cleanup; never block user workflow
+      }
+    },
+    [appendScopeQuery, workspace]
+  );
+
+  const bumpPreview = useCallback(() => {
+    setPreviewVersion((v) => v + 1);
+  }, []);
+
+  const patchWorkspace = useCallback(
+    (updater: (prev: TenantWorkspaceData) => TenantWorkspaceData) => {
+      setWorkspace((prev) => (prev ? updater(prev) : prev));
+      setPreviewVersion((v) => v + 1);
+    },
+    []
+  );
+
+  const hasFeature = useCallback(
+    (key: string) => Boolean(workspace?.effectiveFeatures?.[key]),
+    [workspace]
+  );
+
+  const canManageSection = useCallback(
+    (sectionKey: string) => {
+      if (!workspace) return false;
+      const def = workspace.sectionDefinitions.find((d) => d.key === sectionKey);
+      if (def && !def.isActive) return false;
+      const btRow = workspace.businessTypeSections.find(
+        (m) => m.sectionKey === sectionKey
+      );
+      if (workspace.businessTypeSections.length > 0 && (!btRow || !btRow.enabled)) {
+        return false;
+      }
+      if (def?.requiredFeatureKey && !workspace.effectiveFeatures[def.requiredFeatureKey]) {
+        return false;
+      }
+      return true;
+    },
+    [workspace]
+  );
+
+  // Theme is STRICTLY locked to the ONE theme assigned by Superuser at creation
   const template = useMemo(() => {
     if (!workspace) return null;
     return (
@@ -146,124 +411,64 @@ export function TenantAdminProvider({ children }: { children: ReactNode }) {
     );
   }, [workspace]);
 
-  const loginByEmail = useCallback(
-    (email: string, password: string) => {
-      const normalized = email.trim().toLowerCase();
-      const entries = Object.values(workspaces);
-      const match = entries.find(
-        (w) => w.email.toLowerCase() === normalized && w.password === password
-      );
-      if (!match) {
-        return {
-          ok: false as const,
-          error: "Invalid login. Pick one of the demo shops below.",
-        };
-      }
-      setActiveCategory(match.businessType);
-      writeStorageJson(SESSION_KEY, match.businessType);
-      return { ok: true as const };
-    },
-    [workspaces]
-  );
-
-  const loginAsDemoCategory = useCallback((category: BusinessCategory) => {
-    setActiveCategory(category);
-    writeStorageJson(SESSION_KEY, category);
-  }, []);
-
-  const logout = useCallback(() => {
-    setActiveCategory(null);
-    removeStorageKey(SESSION_KEY);
-  }, []);
-
-  const switchDemoCategory = useCallback(
-    (category: BusinessCategory) => {
-      setActiveCategory(category);
-      writeStorageJson(SESSION_KEY, category);
-      showToast(`Switched preview to ${workspaces[category].businessName}`);
-    },
-    [showToast, workspaces]
-  );
-
-  const updateWorkspace = useCallback(
-    (
-      updater: (prev: TenantWorkspaceData) => TenantWorkspaceData,
-      toastMessage?: string
-    ) => {
-      if (!activeCategory) return;
-      setWorkspaces((prev) => ({
-        ...prev,
-        [activeCategory]: updater(prev[activeCategory]),
-      }));
-      if (toastMessage) showToast(toastMessage);
-    },
-    [activeCategory, showToast]
-  );
-
-  const switchPreviewTheme = useCallback(
-    (themeSlug: string) => {
-      updateWorkspace(
-        (prev) => ({ ...prev, themeSlug }),
-        "Theme preview updated"
-      );
-    },
-    [updateWorkspace]
-  );
-
-  const resetDemoData = useCallback(() => {
-    const fresh = createInitialTenantWorkspaces();
-    setWorkspaces(fresh);
-    writeStorageJson(STATE_KEY, fresh);
-    showToast("Demo data restored");
-  }, [showToast]);
-
-  const hasFeature = useCallback(
-    (key: "google_reviews" | "whatsapp_share" | "extra_branches") => {
-      if (!workspace) return false;
-      if (workspace.planTier === "super" || workspace.planTier === "pro") {
-        return true;
-      }
-      return false;
-    },
-    [workspace]
-  );
+  const liveSiteUrl = useMemo(() => {
+    if (!workspace) return "#";
+    return getLiveTenantUrl(workspace.subdomain);
+  }, [workspace]);
 
   const value = useMemo<TenantAdminContextValue>(
     () => ({
       hydrated,
-      activeCategory,
+      loading,
       workspace,
       template,
-      workspaces,
+      branding,
+      brandingError,
+      isImpersonating: Boolean(workspace?.isImpersonating),
+      passwordChangeRequired,
+      previewVersion,
+      bumpPreview,
+      liveSiteUrl,
+      sessionMessage,
       toast,
       dismissToast,
       showToast,
-      loginByEmail,
-      loginAsDemoCategory,
+      login,
       logout,
-      switchDemoCategory,
-      switchPreviewTheme,
-      updateWorkspace,
-      resetDemoData,
+      refreshWorkspace,
+      changePassword,
+      canManageSection,
       hasFeature,
+      tenantApi,
+      uploadMedia,
+      deleteMediaByUrl,
+      patchWorkspace,
     }),
     [
       hydrated,
-      activeCategory,
+      loading,
       workspace,
       template,
-      workspaces,
+      branding,
+      brandingError,
+      passwordChangeRequired,
+      previewVersion,
+      bumpPreview,
+      liveSiteUrl,
+      sessionMessage,
       toast,
       dismissToast,
       showToast,
-      loginByEmail,
-      loginAsDemoCategory,
+      login,
       logout,
-      switchDemoCategory,
-      switchPreviewTheme,
-      updateWorkspace,
-      resetDemoData,
+      refreshWorkspace,
+      changePassword,
+      canManageSection,
       hasFeature,
+      tenantApi,
+      uploadMedia,
+      deleteMediaByUrl,
+      patchWorkspace,
     ]
   );
 

@@ -1,81 +1,110 @@
 "use client";
 
 import { useTenantAdmin } from "../context/TenantAdminContext";
-import { AdminCard, SectionHeader } from "./ui";
+import { AdminCard, SectionHeader, StatusPill } from "./ui";
 
-const PLAN_FEATURES = [
-  { label: "Subdomain website & admin panel", minTier: "normal" },
-  { label: "Photos, YouTube videos & enquiry inbox", minTier: "normal" },
-  { label: "Contact, hours & WhatsApp chat button", minTier: "normal" },
-  { label: "Google reviews integration", minTier: "pro" },
-  { label: "WhatsApp status banner generator", minTier: "pro" },
-  { label: "Multiple branch locations", minTier: "pro" },
-  { label: "Connect your own custom domain", minTier: "super" },
-  { label: 'Remove "Powered by Elite" footer link', minTier: "super" },
-  { label: "Priority onboarding & support", minTier: "super" },
-] as const;
-
-const RANK = { normal: 1, pro: 2, super: 3 } as const;
+const FEATURE_LABELS: Array<{ key: string; label: string }> = [
+  { key: "enquiry_inbox", label: "Customer enquiry & order inbox" },
+  { key: "google_reviews", label: "Google reviews integration" },
+  { key: "whatsapp_share", label: "WhatsApp status banner generator" },
+  { key: "extra_branches", label: "Multiple branch locations" },
+  { key: "custom_domain", label: "Connect your own custom domain" },
+  { key: "remove_branding", label: 'Remove "Powered by Elite" footer link' },
+  { key: "priority_support", label: "Priority onboarding & support" },
+];
 
 export function PlanBillingTab() {
-  const { workspace } = useTenantAdmin();
+  const { workspace, hasFeature } = useTenantAdmin();
   if (!workspace) return null;
 
-  const currentRank = RANK[workspace.planTier];
+  const usedMb = Number((workspace.storageUsedBytes / (1024 * 1024)).toFixed(1));
+  const limitMb = Math.max(1, workspace.storageLimitMb || 250);
+  const storagePct = Math.min(100, Math.round((usedMb / limitMb) * 100));
+
+  const tone =
+    workspace.status === "inactive"
+      ? "danger"
+      : workspace.status === "trial"
+        ? "warn"
+        : "ok";
+  const label =
+    workspace.status === "inactive"
+      ? "Suspended"
+      : workspace.status === "trial"
+        ? "Trial"
+        : "Active";
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <SectionHeader
         title="Plan & Billing"
-        subtitle="Subscription fees are billed directly. Contact us anytime to upgrade or renew."
+        subtitle="Subscription fees are collected directly. Reach out anytime to upgrade or renew."
       />
 
-      <AdminCard className="p-6">
+      <AdminCard className="p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <span
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-semibold"
-              style={{
-                backgroundColor: "var(--adm-ok-bg)",
-                color: "var(--adm-ok-text)",
-              }}
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-current" />
-              {workspace.status === "active" ? "Active plan" : "Trial"}
-            </span>
-            <h2 className="mt-2.5 text-[28px] font-bold capitalize text-[var(--adm-text)] [font-family:var(--adm-heading-font)]">
+            <StatusPill tone={tone}>{label}</StatusPill>
+            <h2 className="mt-2 text-[24px] font-semibold capitalize tracking-[-0.02em] text-[var(--adm-text)]">
               {workspace.planTier} Plan
             </h2>
-            <p className="mt-1 text-[13.5px] text-[var(--adm-muted)]">
+            <p className="mt-0.5 text-[13px] text-[var(--adm-muted)]">
               Valid until{" "}
-              <strong className="text-[var(--adm-text)]">
-                {workspace.expiresOn}
+              <strong className="tabular-nums text-[var(--adm-text)]">
+                {workspace.expiresOn || "—"}
               </strong>
             </p>
           </div>
 
-          <div className="rounded-[var(--adm-radius-sm)] border border-[var(--adm-border)] bg-[var(--adm-bg)] px-4 py-3 text-[12.5px]">
+          <div className="rounded-[var(--adm-radius)] border border-[var(--adm-border)] bg-[var(--adm-bg)] px-4 py-3 text-[12.5px]">
             <p className="text-[var(--adm-muted)]">Last recorded payment</p>
             <p className="mt-0.5 font-semibold text-[var(--adm-text)]">
-              {workspace.lastPaymentLabel}
+              {workspace.lastPaymentLabel || "No payment recorded yet"}
             </p>
+          </div>
+        </div>
+
+        <div className="mt-5 border-t border-[var(--adm-border-subtle)] pt-4">
+          <div className="flex items-center justify-between text-[12.5px]">
+            <span className="font-medium text-[var(--adm-text)]">
+              Media storage used
+            </span>
+            <span className="tabular-nums text-[var(--adm-muted)]">
+              <strong className="text-[var(--adm-text)]">{usedMb} MB</strong> of {limitMb} MB ({storagePct}%)
+            </span>
+          </div>
+          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[var(--adm-surface-alt)]">
+            <div
+              className="h-full rounded-full transition-all"
+              style={{
+                width: `${Math.max(storagePct, usedMb > 0 ? 2 : 0)}%`,
+                backgroundColor:
+                  storagePct >= 90 ? "#dc2626" : "var(--adm-accent)",
+              }}
+            />
           </div>
         </div>
       </AdminCard>
 
       <AdminCard className="overflow-hidden">
-        <div className="border-b border-[var(--adm-border)] px-5 py-3.5">
-          <h3 className="text-[15px] font-bold text-[var(--adm-text)] [font-family:var(--adm-heading-font)]">
-            Features included in your plan
+        <div className="border-b border-[var(--adm-border)] px-5 py-3">
+          <h3 className="text-[13.5px] font-semibold text-[var(--adm-text)]">
+            Included features
           </h3>
         </div>
-        <ul className="divide-y divide-[var(--adm-border)]">
-          {PLAN_FEATURES.map((feat) => {
-            const included = currentRank >= RANK[feat.minTier];
+        <ul className="divide-y divide-[var(--adm-border-subtle)] text-[13px]">
+          <li className="flex items-center justify-between gap-3 px-5 py-3">
+            <span className="font-medium text-[var(--adm-text)]">
+              Subdomain website, photos, videos &amp; admin console
+            </span>
+            <StatusPill tone="ok">Included</StatusPill>
+          </li>
+          {FEATURE_LABELS.map((feat) => {
+            const included = hasFeature(feat.key);
             return (
               <li
-                key={feat.label}
-                className="flex items-center justify-between gap-3 px-5 py-3.5 text-[13.5px]"
+                key={feat.key}
+                className="flex items-center justify-between gap-3 px-5 py-3"
               >
                 <span
                   className={
@@ -86,24 +115,9 @@ export function PlanBillingTab() {
                 >
                   {feat.label}
                 </span>
-                <span
-                  className="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
-                  style={
-                    included
-                      ? {
-                          backgroundColor: "var(--adm-ok-bg)",
-                          color: "var(--adm-ok-text)",
-                        }
-                      : {
-                          backgroundColor: "var(--adm-surface-alt)",
-                          color: "var(--adm-muted)",
-                        }
-                  }
-                >
-                  {included
-                    ? "Included"
-                    : `Upgrade to ${feat.minTier.charAt(0).toUpperCase()}${feat.minTier.slice(1)}`}
-                </span>
+                <StatusPill tone={included ? "ok" : "neutral"}>
+                  {included ? "Active" : "Upgrade"}
+                </StatusPill>
               </li>
             );
           })}

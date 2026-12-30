@@ -1,11 +1,13 @@
 import { forbidden } from "@/lib/api/errors";
 import { assertRateLimit, getClientIp } from "@/lib/api/rate-limit";
 import { apiOk, parseJsonBody, withApiHandler } from "@/lib/api/response";
+import { assertSameOrigin } from "@/lib/api/security";
 import { loginSchema } from "@/lib/api/schemas/auth";
 import { parseSubdomainFromHost } from "@/lib/tenant/host";
 import { getBackend } from "@/server/db";
 
 export const POST = withApiHandler(async (request: Request) => {
+  assertSameOrigin(request);
   const ip = getClientIp(request);
   assertRateLimit(`login:${ip}`, { maxRequests: 15, windowMs: 60_000 });
 

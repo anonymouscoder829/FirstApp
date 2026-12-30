@@ -18,7 +18,7 @@ export type TenantAdminTab =
   | "logo"
   | "billing";
 
-export type RequestStatus = "new" | "replied" | "done";
+export type RequestStatus = "new" | "replied" | "done" | "archived";
 
 export interface TenantRequestItem {
   id: string;
@@ -28,6 +28,7 @@ export interface TenantRequestItem {
   summary: string;
   details: Record<string, string>;
   status: RequestStatus;
+  internalNote?: string;
   createdAt: string;
 }
 
@@ -36,6 +37,7 @@ export interface TenantHighlightItem {
   title: string;
   body: string;
   priceTag?: string;
+  imageUrl?: string | null;
   activeFrom: string;
   activeTo: string;
   enabled: boolean;
@@ -48,6 +50,7 @@ export interface TenantCatalogueItem {
   price: string;
   description: string;
   badge?: string;
+  imageUrl?: string | null;
   available: boolean;
   /** Bakery: weight options (e.g. 500g, 1kg). */
   weight?: string;
@@ -62,6 +65,7 @@ export interface TenantCatalogueItem {
 export interface TenantSlideItem {
   id: string;
   title: string;
+  subtitle?: string;
   eyebrow: string;
   ctaLabel: string;
   gradient: string;
@@ -102,6 +106,7 @@ export interface TenantTeamMember {
   name: string;
   role: string;
   bio: string;
+  photoUrl?: string | null;
   visible: boolean;
 }
 
@@ -116,8 +121,9 @@ export interface TenantReviewItem {
 
 export interface TenantAboutBlock {
   id: string;
-  type: "heading" | "text" | "video";
+  type: "heading" | "text" | "image" | "video";
   content: string;
+  mediaUrl?: string | null;
 }
 
 export interface TenantFaqRow {
@@ -131,7 +137,37 @@ export interface TenantBranch {
   name: string;
   address: string;
   phone: string;
+  secondaryPhone?: string;
+  email?: string;
+  whatsappNumber?: string;
   hours: string;
+  orderCutoffNote?: string;
+  mapUrl?: string | null;
+  socialLinks?: Record<string, string>;
+  isPrimary?: boolean;
+}
+
+export interface SectionDefinitionMeta {
+  key: string;
+  name: string;
+  description: string;
+  scope: "core" | "niche";
+  requiredFeatureKey: string | null;
+  isRequired: boolean;
+  isReorderable: boolean;
+  positionLock: "top" | "bottom" | null;
+  defaultPosition: number;
+  isActive: boolean;
+}
+
+export interface BusinessTypeSectionMeta {
+  businessTypeKey: string;
+  sectionKey: string;
+  enabled: boolean;
+  defaultEnabled: boolean;
+  defaultPosition: number;
+  labelOverride: string | null;
+  descriptionOverride: string | null;
 }
 
 export interface TenantWorkspaceData {
@@ -139,15 +175,15 @@ export interface TenantWorkspaceData {
   businessName: string;
   ownerName: string;
   email: string;
-  password: string; // Temporary demo login only
   subdomain: string;
   businessType: BusinessCategory;
   themeSlug: string;
   planTier: TenantPlanTier;
-  status: "active" | "trial";
+  status: "active" | "trial" | "inactive";
   expiresOn: string;
   lastPaymentLabel: string;
   mustChangePassword: boolean;
+  isImpersonating?: boolean;
   slideshowIntervalSec: number;
   announcement: string;
   announcementEnabled: boolean;
@@ -157,6 +193,13 @@ export interface TenantWorkspaceData {
   faviconUrl: string | null;
   googlePlaceId: string;
   googleConnected: boolean;
+  seoDescription: string;
+  primaryBranchId: string | null;
+  effectiveFeatures: Record<string, boolean>;
+  storageUsedBytes: number;
+  storageLimitMb: number;
+  sectionDefinitions: SectionDefinitionMeta[];
+  businessTypeSections: BusinessTypeSectionMeta[];
   contact: {
     address: string;
     primaryPhone: string;

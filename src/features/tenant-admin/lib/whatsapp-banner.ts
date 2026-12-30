@@ -1,11 +1,14 @@
+import { getDisplayTenantDomain } from "@/lib/tenant/url";
 import type { TemplateConfig } from "@/types/template";
 import type { TenantHighlightItem } from "../types";
 
 export function buildWhatsAppCaption(params: {
   businessName: string;
   subdomain: string;
+  siteUrl?: string;
   highlight: TenantHighlightItem;
 }): string {
+  const link = params.siteUrl || `https://${getDisplayTenantDomain(params.subdomain)}`;
   const lines = [
     `*${params.highlight.title}*`,
     params.highlight.priceTag ? `Price: ${params.highlight.priceTag}` : "",
@@ -13,7 +16,7 @@ export function buildWhatsAppCaption(params: {
     params.highlight.body,
     "",
     `Order or enquire at ${params.businessName}:`,
-    `https://${params.subdomain}.elite.com`,
+    link,
   ];
   return lines.filter((line, idx, arr) => !(line === "" && arr[idx - 1] === "")).join("\n");
 }
@@ -135,7 +138,7 @@ export function renderWhatsAppBannerPng(params: {
 
   ctx.fillStyle = template.colors.accent;
   ctx.font = `700 44px ${template.typography.bodyFont}`;
-  ctx.fillText(`${subdomain}.elite.com`, pad + 64, footY + 80);
+  ctx.fillText(getDisplayTenantDomain(subdomain), pad + 64, footY + 80);
 
   return canvas.toDataURL("image/png");
 }

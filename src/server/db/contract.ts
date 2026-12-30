@@ -37,15 +37,27 @@ import type {
   AdminOverviewData,
   AuditEntryInput,
   AuditListFilters,
+  BusinessTypeSectionRecord,
   CreateTenantResult,
   DemoLeadRecord,
   PaymentListFilters,
   PlatformCatalogData,
+  SectionCatalogMatrixData,
+  SectionDefinitionRecord,
   SessionProfile,
   StaffMemberRecord,
   TenantDetailData,
   TenantListFilters,
 } from "@/server/types";
+
+export interface PublicStorefrontSectionRow {
+  sectionKey: string;
+  title: string;
+  description: string;
+  position: number;
+  enabled: boolean;
+  settings: Record<string, unknown>;
+}
 
 export interface PublicStorefrontData {
   tenant: {
@@ -74,6 +86,9 @@ export interface PublicStorefrontData {
     radius: string;
   };
   effectiveFeatures: Record<string, boolean>;
+  sectionDefinitions: SectionDefinitionRecord[];
+  businessTypeSections: BusinessTypeSectionRecord[];
+  tenantSections: PublicStorefrontSectionRow[];
   sections: TenantSectionConfig[];
   slides: Array<TenantSlideItem & { device: "desktop" | "mobile"; subtitle: string }>;
   catalogue: TenantCatalogueItem[];
@@ -98,7 +113,22 @@ export interface PublicStorefrontData {
   reviews: TenantReviewItem[];
 }
 
-export interface TenantWorkspaceResponse extends Omit<TenantWorkspaceData, "password"> {
+export interface TenantBranchFull extends TenantBranch {
+  secondaryPhone: string;
+  email: string;
+  whatsappNumber: string;
+  orderCutoffNote: string;
+  mapUrl: string | null;
+  socialLinks: Record<string, string>;
+  isPrimary: boolean;
+}
+
+export interface TenantWorkspaceResponse extends Omit<TenantWorkspaceData, "password" | "branches"> {
+  branches: TenantBranchFull[];
+  primaryBranchId: string | null;
+  seoDescription: string;
+  sectionDefinitions: SectionDefinitionRecord[];
+  businessTypeSections: BusinessTypeSectionRecord[];
   effectiveFeatures: Record<string, boolean>;
   storageUsedBytes: number;
   storageLimitMb: number;
@@ -204,6 +234,25 @@ export interface BackendAdapter {
     featureKey: string,
     enabled: boolean
   ): Promise<TierFeatureMatrix>;
+  getSectionCatalogMatrix(): Promise<SectionCatalogMatrixData>;
+  upsertBusinessTypeSection(
+    actor: SessionProfile,
+    input: {
+      businessTypeKey: string;
+      sectionKey: string;
+      enabled: boolean;
+      defaultEnabled?: boolean;
+      defaultPosition?: number;
+      labelOverride?: string | null;
+      descriptionOverride?: string | null;
+      defaultSettings?: Record<string, unknown>;
+    }
+  ): Promise<SectionCatalogMatrixData>;
+  reorderBusinessTypeSections(
+    actor: SessionProfile,
+    businessTypeKey: string,
+    orderedSectionKeys: string[]
+  ): Promise<SectionCatalogMatrixData>;
   listStaff(): Promise<StaffMemberRecord[]>;
   createStaff(
     actor: SessionProfile,
