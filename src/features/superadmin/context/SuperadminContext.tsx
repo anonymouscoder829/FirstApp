@@ -16,7 +16,9 @@ import type {
   AuditLogEntry,
   BusinessTypeEngineMap,
   CreateTenantInput,
+  DemoLead,
   FeatureFlag,
+  LeadStatus,
   PaymentMode,
   PaymentRecord,
   PlanTier,
@@ -79,6 +81,16 @@ interface SuperadminContextValue {
   updateTenantPlan: (tenantId: string, planTier: PlanTier) => Promise<void>;
   updateTenantNotes: (tenantId: string, notes: string) => Promise<void>;
   toggleTenantFlaggedContent: (tenantId: string) => Promise<void>;
+  updateLead: (
+    leadId: string,
+    patch: {
+      status?: LeadStatus;
+      notes?: string;
+      followUpOn?: string | null;
+      convertedTenantId?: string | null;
+    }
+  ) => Promise<boolean>;
+  deleteLead: (leadId: string) => Promise<boolean>;
   setTenantFeatureOverride: (
     tenantId: string,
     featureKey: string,
@@ -101,6 +113,7 @@ interface SuperadminContextValue {
 
 const EMPTY_STATE: SuperadminState = {
   tenants: [],
+  leads: [],
   payments: [],
   staff: [],
   features: [],
@@ -135,30 +148,38 @@ export function SuperadminProvider({ children }: { children: ReactNode }) {
   const loadAllData = useCallback(async () => {
     setLoadingData(true);
     try {
-      const [tenantsRes, paymentsRes, staffRes, catalogRes, auditRes] =
-        await Promise.all([
-          apiRequest<TenantRecord[]>("/api/admin/tenants?pageSize=100"),
-          apiRequest<PaymentRecord[]>("/api/admin/payments"),
-          apiRequest<
-            Array<{
-              id: string;
-              name: string;
-              email: string;
-              role: AdminRole;
-              active: boolean;
-              lastLoginAt: string | null;
-            }>
-          >("/api/admin/staff"),
-          apiRequest<{
-            features: FeatureFlag[];
-            businessTypes: BusinessTypeEngineMap[];
-            tierFeatures: TierFeatureMatrix;
-          }>("/api/public/catalog"),
-          apiRequest<AuditLogEntry[]>("/api/admin/audit-log?pageSize=100"),
-        ]);
+      const [
+        tenantsRes,
+        leadsRes,
+        paymentsRes,
+        staffRes,
+        catalogRes,
+        auditRes,
+      ] = await Promise.all([
+        apiRequest<TenantRecord[]>("/api/admin/tenants?pageSize=100"),
+        apiRequest<DemoLead[]>("/api/admin/leads"),
+        apiRequest<PaymentRecord[]>("/api/admin/payments"),
+        apiRequest<
+          Array<{
+            id: string;
+            name: string;
+            email: string;
+            role: AdminRole;
+            active: boolean;
+            lastLoginAt: string | null;
+          }>
+        >("/api/admin/staff"),
+        apiRequest<{
+          features: FeatureFlag[];
+          businessTypes: BusinessTypeEngineMap[];
+          tierFeatures: TierFeatureMatrix;
+        }>("/api/public/catalog"),
+        apiRequest<AuditLogEntry[]>("/api/admin/audit-log?pageSize=100"),
+      ]);
 
       setState({
         tenants: tenantsRes.data,
+        leads: leadsRes.data,
         payments: paymentsRes.data,
         staff: staffRes.data.map<AdminUser>((u) => ({
           id: u.id,
@@ -337,6 +358,53 @@ export function SuperadminProvider({ children }: { children: ReactNode }) {
     [patchTenant, state.tenants]
   );
 
+  const updateLead = useCallback(
+    async (
+      leadId: string,
+      patch: {
+        status?: LeadStatus;
+        notes?: string;
+        followUpOn?: string | null;
+        convertedTenantId?: string | null;
+      }
+    ): Promise<boolean> => {
+      try {
+        await apiRequest<DemoLead>(`/api/admin/leads/${leadId}`, {
+          method: "PATCH",
+          body: JSON.stringify(patch),
+        });
+        await loadAllData();
+        showToast(
+          patch.status ? `Lead marked ${patch.status}` : "Lead updated"
+        );
+        return true;
+      } catch (err) {
+        showToast(
+          err instanceof Error ? err.message : "Failed to update lead."
+        );
+        return false;
+      }
+    },
+    [loadAllData, showToast]
+  );
+
+  const deleteLead = useCallback(
+    async (leadId: string): Promise<boolean> => {
+      try {
+        await apiRequest(`/api/admin/leads/${leadId}`, { method: "DELETE" });
+        await loadAllData();
+        showToast("Lead removed");
+        return true;
+      } catch (err) {
+        showToast(
+          err instanceof Error ? err.message : "Failed to delete lead."
+        );
+        return false;
+      }
+    },
+    [loadAllData, showToast]
+  );
+
   const setTenantFeatureOverride = useCallback(
     async (tenantId: string, featureKey: string, value: boolean | null) => {
       try {
@@ -505,6 +573,8 @@ export function SuperadminProvider({ children }: { children: ReactNode }) {
       updateTenantPlan,
       updateTenantNotes,
       toggleTenantFlaggedContent,
+      updateLead,
+      deleteLead,
       setTenantFeatureOverride,
       toggleTierFeature,
       recordPayment,
@@ -529,6 +599,8 @@ export function SuperadminProvider({ children }: { children: ReactNode }) {
       updateTenantPlan,
       updateTenantNotes,
       toggleTenantFlaggedContent,
+      updateLead,
+      deleteLead,
       setTenantFeatureOverride,
       toggleTierFeature,
       recordPayment,

@@ -133,7 +133,9 @@ export const updateStaffSchema = z
 export const updateLeadSchema = z
   .object({
     status: z.enum(["new", "contacted", "converted", "closed"]).optional(),
-    notes: z.string().trim().max(1000).optional(),
+    notes: z.string().trim().max(2000).optional(),
+    followUpOn: isoDateSchema.nullable().optional(),
+    convertedTenantId: uuidSchema.nullable().optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "Provide at least one field to update.",

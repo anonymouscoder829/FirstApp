@@ -37,6 +37,7 @@ export function OverviewTab({ onNavigateTab }: OverviewTabProps) {
     const overdueCount = expiringSoon.filter(
       (t) => getDaysRemaining(t.billing.subscriptionEndsOn) < 0
     ).length;
+    const newLeadsCount = state.leads.filter((l) => l.status === "new").length;
 
     return {
       realTenants,
@@ -46,11 +47,28 @@ export function OverviewTab({ onNavigateTab }: OverviewTabProps) {
       totalRevenue,
       expiringSoon,
       overdueCount,
+      newLeadsCount,
     };
-  }, [state.tenants, state.payments]);
+  }, [state.tenants, state.payments, state.leads]);
 
   return (
     <div className="flex flex-col gap-6">
+      {summary.newLeadsCount > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#bfdbfe] bg-[#eff6ff] px-5 py-3 text-[13px] text-[#1e3a8a]">
+          <p className="font-medium">
+            {summary.newLeadsCount} new demo{" "}
+            {summary.newLeadsCount === 1 ? "request" : "requests"} waiting for
+            a callback.
+          </p>
+          <button
+            type="button"
+            onClick={() => onNavigateTab("leads")}
+            className="cursor-pointer font-semibold text-[#1d4ed8] hover:underline"
+          >
+            Review leads →
+          </button>
+        </div>
+      )}
       {/* Unified hairline-divided metric strip (reduces card clutter) */}
       <div className="grid grid-cols-2 divide-x divide-y divide-[#eceef2] overflow-hidden rounded-xl border border-[#e6e8ec] bg-white lg:grid-cols-4 lg:divide-y-0">
         <div className="px-5 py-4">

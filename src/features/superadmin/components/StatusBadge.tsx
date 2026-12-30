@@ -1,5 +1,5 @@
 import { cn } from "@/lib/cn";
-import type { AdminRole, PlanTier, TenantStatus } from "../types";
+import type { AdminRole, LeadStatus, PlanTier, TenantStatus } from "../types";
 
 /**
  * Calm inline status indicator (dot + text) — keeps dense tables readable
@@ -22,6 +22,42 @@ export function TenantStatusBadge({ status }: { status: TenantStatus }) {
     active: "Active",
     trial: "Trial",
     inactive: "Suspended",
+  };
+
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 whitespace-nowrap text-[12.5px] font-medium",
+        textColors[status]
+      )}
+    >
+      <span className={cn("h-1.5 w-1.5 rounded-full", dotColors[status])} />
+      {labels[status]}
+    </span>
+  );
+}
+
+/** Calm inline status indicator for incoming demo leads. */
+export function LeadStatusBadge({ status }: { status: LeadStatus }) {
+  const dotColors: Record<LeadStatus, string> = {
+    new: "bg-[#2563eb]",
+    contacted: "bg-[#d97706]",
+    converted: "bg-[#12b76a]",
+    closed: "bg-[#9ca3af]",
+  };
+
+  const textColors: Record<LeadStatus, string> = {
+    new: "text-[#1d4ed8]",
+    contacted: "text-[#92400e]",
+    converted: "text-[#067647]",
+    closed: "text-[#6b7280]",
+  };
+
+  const labels: Record<LeadStatus, string> = {
+    new: "New",
+    contacted: "Contacted",
+    converted: "Converted",
+    closed: "Closed",
   };
 
   return (

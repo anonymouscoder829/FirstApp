@@ -298,6 +298,8 @@ export class SupabaseBackendAdapter implements BackendAdapter {
         business_type_key: input.businessTypeKey,
         selected_theme_key: input.selectedThemeKey ?? null,
         selected_plan_tier: input.selectedPlanTier ?? null,
+        source: input.source ?? "form",
+        chat_summary: input.chatSummary ?? "",
         status: "new",
       })
       .select("*")
@@ -306,7 +308,110 @@ export class SupabaseBackendAdapter implements BackendAdapter {
     if (error || !data) {
       throw mapDatabaseError(error, "Unable to save callback request.");
     }
+
+    // Link converted chat session back to this lead (best-effort)
+    if (input.chatSessionId) {
+      await admin
+        .from("chat_sessions")
+        .update({
+          lead_id: data.id,
+          status: "lead_captured",
+          last_message_at: new Date().toISOString(),
+        })
+        .eq("id", input.chatSessionId);
+    }
+
     return mapDemoLeadRow(data);
+  }
+
+  async recordChatTurn(input: {
+    sessionId?: string | null;
+    visitorKey: string;
+    sourcePath: string;
+    userAgentSummary: string;
+    userMessage: string;
+    assistantMessage: string;
+    intentKey: string;
+    wasFallback: boolean;
+    metadata?: Record<string, unknown>;
+  }): Promise<{ sessionId: string }> {
+    const admin = createSupabaseAdminClient();
+    let sessionId = input.sessionId ?? null;
+    let currentMessageCount = 0;
+    let currentUnansweredCount = 0;
+
+    if (sessionId) {
+      const { data: existing } = await admin
+        .from("chat_sessions")
+        .select("id, visitor_key, message_count, unanswered_count")
+        .eq("id", sessionId)
+        .maybeSingle();
+
+      // Ensure callers can only append to a session matching their visitorKey
+      if (existing && existing.visitor_key === input.visitorKey) {
+        currentMessageCount = Number(existing.message_count ?? 0);
+        currentUnansweredCount = Number(existing.unanswered_count ?? 0);
+      } else {
+        sessionId = null;
+      }
+    }
+
+    if (!sessionId) {
+      const { data: createdSession, error: sErr } = await admin
+        .from("chat_sessions")
+        .insert({
+          visitor_key: input.visitorKey,
+          source_path: input.sourcePath,
+          user_agent_summary: input.userAgentSummary,
+          status: "open",
+        })
+        .select("id")
+        .single();
+
+      if (sErr || !createdSession) {
+        throw mapDatabaseError(sErr, "Unable to initialize chat session.");
+      }
+      sessionId = String(createdSession.id);
+    }
+
+    const { error: msgErr } = await admin.from("chat_messages").insert([
+      {
+        session_id: sessionId,
+        sender: "user",
+        message_text: input.userMessage,
+        intent_key: input.intentKey,
+        was_fallback: input.wasFallback,
+        metadata: {},
+      },
+      {
+        session_id: sessionId,
+        sender: "assistant",
+        message_text: input.assistantMessage,
+        intent_key: input.intentKey,
+        was_fallback: false,
+        metadata: input.metadata ?? {},
+      },
+    ]);
+
+    if (msgErr) {
+      console.error("[Assistant] Failed to insert chat messages", {
+        sessionId,
+        code: msgErr.code,
+        message: msgErr.message,
+      });
+      throw mapDatabaseError(msgErr, "Unable to store chat message.");
+    }
+
+    await admin
+      .from("chat_sessions")
+      .update({
+        message_count: currentMessageCount + 2,
+        unanswered_count: currentUnansweredCount + (input.wasFallback ? 1 : 0),
+        last_message_at: new Date().toISOString(),
+      })
+      .eq("id", sessionId);
+
+    return { sessionId };
   }
 
   async getPublicStorefrontBySubdomain(
@@ -1270,13 +1375,30 @@ export class SupabaseBackendAdapter implements BackendAdapter {
   }
 
   async updateDemoLead(
+    actor: SessionProfile,
     id: string,
     input: UpdateLeadPayload
   ): Promise<DemoLeadRecord> {
     const supabase = await createSupabaseServerClient();
-    const patch: Record<string, unknown> = {};
+    const { data: existing, error: fErr } = await supabase
+      .from("demo_leads")
+      .select("id, name, business_name, status")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (fErr) throw mapDatabaseError(fErr, "Failed to load lead.");
+    if (!existing) throw notFound("Lead not found.");
+
+    const patch: Record<string, unknown> = {
+      handled_by: actor.id,
+      handled_by_name: actor.name,
+    };
     if (input.status !== undefined) patch.status = input.status;
     if (input.notes !== undefined) patch.notes = input.notes;
+    if (input.followUpOn !== undefined) patch.follow_up_on = input.followUpOn;
+    if (input.convertedTenantId !== undefined) {
+      patch.converted_tenant_id = input.convertedTenantId;
+    }
 
     const { data, error } = await supabase
       .from("demo_leads")
@@ -1288,7 +1410,55 @@ export class SupabaseBackendAdapter implements BackendAdapter {
     if (error || !data) {
       throw mapDatabaseError(error, "Failed to update lead.");
     }
+
+    if (input.status && input.status !== existing.status) {
+      const label = existing.business_name
+        ? `${existing.business_name} (${existing.name})`
+        : existing.name;
+      await this.writeAuditLog({
+        actorId: actor.id,
+        actorName: actor.name,
+        actorRole: actor.role,
+        tenantId: input.convertedTenantId ?? null,
+        tenantLabel: `Lead: ${label}`,
+        action: `Lead marked ${input.status}`,
+        metadata: {
+          previous: existing.status,
+          next: input.status,
+          leadId: id,
+        },
+      });
+    }
+
     return mapDemoLeadRow(data);
+  }
+
+  async deleteDemoLead(actor: SessionProfile, id: string): Promise<void> {
+    const supabase = await createSupabaseServerClient();
+    const { data: existing, error: fErr } = await supabase
+      .from("demo_leads")
+      .select("id, name, business_name, phone")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (fErr) throw mapDatabaseError(fErr, "Failed to load lead.");
+    if (!existing) throw notFound("Lead not found.");
+
+    const { error } = await supabase.from("demo_leads").delete().eq("id", id);
+    if (error) throw mapDatabaseError(error, "Failed to delete lead.");
+
+    const label = existing.business_name
+      ? `${existing.business_name} (${existing.name})`
+      : existing.name;
+    await this.writeAuditLog({
+      actorId: actor.id,
+      actorName: actor.name,
+      actorRole: actor.role,
+      tenantId: null,
+      tenantLabel: `Lead: ${label}`,
+      action: "Lead deleted",
+      metadata: { phone: existing.phone },
+    });
   }
 
   async updateTierFeature(

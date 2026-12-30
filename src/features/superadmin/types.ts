@@ -7,11 +7,33 @@ export type PaymentMode = "UPI" | "Bank transfer" | "Cash" | "Card" | "Other";
 
 export type SuperadminTab =
   | "overview"
+  | "leads"
   | "tenants"
   | "billing"
   | "catalog"
   | "staff"
   | "audit";
+
+export type LeadStatus = "new" | "contacted" | "converted" | "closed";
+
+export interface DemoLead {
+  id: string;
+  name: string;
+  phone: string;
+  businessName: string;
+  businessTypeKey: string;
+  selectedThemeKey: string | null;
+  selectedPlanTier: PlanTier | null;
+  status: LeadStatus;
+  source: "form" | "chatbot";
+  chatSummary: string;
+  notes: string;
+  followUpOn: string | null;
+  convertedTenantId: string | null;
+  handledByName: string;
+  createdAt: string;
+  updatedAt: string;
+}
 
 export interface AdminUser {
   id: string;
@@ -129,6 +151,7 @@ export interface BusinessTypeEngineMap {
 
 export interface SuperadminState {
   tenants: TenantRecord[];
+  leads: DemoLead[];
   payments: PaymentRecord[];
   staff: AdminUser[];
   features: FeatureFlag[];

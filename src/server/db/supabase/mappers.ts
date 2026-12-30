@@ -88,7 +88,14 @@ export function mapDemoLeadRow(row: Record<string, unknown>): DemoLeadRecord {
       ? (String(row.selected_plan_tier) as PlanTier)
       : null,
     status: String(row.status ?? "new") as DemoLeadRecord["status"],
+    source: row.source === "chatbot" ? "chatbot" : "form",
+    chatSummary: String(row.chat_summary ?? ""),
     notes: String(row.notes ?? ""),
+    followUpOn: row.follow_up_on ? String(row.follow_up_on) : null,
+    convertedTenantId: row.converted_tenant_id
+      ? String(row.converted_tenant_id)
+      : null,
+    handledByName: String(row.handled_by_name ?? ""),
     createdAt: String(row.created_at ?? ""),
     updatedAt: String(row.updated_at ?? ""),
   };

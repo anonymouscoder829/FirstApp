@@ -127,6 +127,17 @@ export interface BackendAdapter {
   // --- Public & Catalog ---
   getPlatformCatalog(): Promise<PlatformCatalogData>;
   createDemoLead(input: CreateDemoLeadInput): Promise<DemoLeadRecord>;
+  recordChatTurn(input: {
+    sessionId?: string | null;
+    visitorKey: string;
+    sourcePath: string;
+    userAgentSummary: string;
+    userMessage: string;
+    assistantMessage: string;
+    intentKey: string;
+    wasFallback: boolean;
+    metadata?: Record<string, unknown>;
+  }): Promise<{ sessionId: string }>;
   getPublicStorefrontBySubdomain(subdomain: string): Promise<PublicStorefrontData>;
   createCustomerRequest(
     subdomain: string,
@@ -181,7 +192,12 @@ export interface BackendAdapter {
     };
   }>;
   listDemoLeads(): Promise<DemoLeadRecord[]>;
-  updateDemoLead(id: string, input: UpdateLeadPayload): Promise<DemoLeadRecord>;
+  updateDemoLead(
+    actor: SessionProfile,
+    id: string,
+    input: UpdateLeadPayload
+  ): Promise<DemoLeadRecord>;
+  deleteDemoLead(actor: SessionProfile, id: string): Promise<void>;
   updateTierFeature(
     actor: SessionProfile,
     planTier: PlanTier,

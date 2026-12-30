@@ -4,6 +4,7 @@ import { FaqSection } from "./FaqSection";
 import { FeaturesSection } from "./FeaturesSection";
 import { HeroSection } from "./HeroSection";
 import { HowItWorksSection } from "./HowItWorksSection";
+import { LandingAssistantWidget } from "./LandingAssistantWidget";
 import { MarketingFooter } from "./MarketingFooter";
 import { MarketingHeader } from "./MarketingHeader";
 import { PricingSection } from "./PricingSection";
@@ -30,6 +31,7 @@ export function LandingPage() {
 
         <MarketingFooter />
         <ThemePreviewModal />
+        <LandingAssistantWidget />
       </div>
     </DemoSelectionProvider>
   );

@@ -33,7 +33,12 @@ export interface DemoLeadRecord {
   selectedThemeKey: string | null;
   selectedPlanTier: PlanTier | null;
   status: "new" | "contacted" | "converted" | "closed";
+  source: "form" | "chatbot";
+  chatSummary: string;
   notes: string;
+  followUpOn: string | null;
+  convertedTenantId: string | null;
+  handledByName: string;
   createdAt: string;
   updatedAt: string;
 }

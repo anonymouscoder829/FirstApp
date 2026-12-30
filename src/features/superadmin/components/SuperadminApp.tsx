@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { SuperadminProvider, useSuperadmin } from "../context/SuperadminContext";
-import type { SuperadminTab } from "../types";
+import type { DemoLead, SuperadminTab } from "../types";
 import { AuditLogTab } from "./AuditLogTab";
 import { BillingTab } from "./BillingTab";
 import { CatalogFlagsTab } from "./CatalogFlagsTab";
+import { LeadsTab } from "./LeadsTab";
 import { OverviewTab } from "./OverviewTab";
 import { StaffTab } from "./StaffTab";
 import { SuperadminLogin } from "./SuperadminLogin";
@@ -16,6 +17,7 @@ function SuperadminGate() {
   const { hydrated, session } = useSuperadmin();
   const [activeTab, setActiveTab] = useState<SuperadminTab>("overview");
   const [inspectTenantId, setInspectTenantId] = useState<string | null>(null);
+  const [convertLead, setConvertLead] = useState<DemoLead | null>(null);
 
   if (!hydrated) {
     return (
@@ -42,9 +44,17 @@ function SuperadminGate() {
         if (tab !== "tenants") setInspectTenantId(null);
       }}
       onInspectTenant={handleInspectTenant}
+      convertLead={convertLead}
+      onClearConvertLead={() => setConvertLead(null)}
     >
       {activeTab === "overview" && (
         <OverviewTab onNavigateTab={setActiveTab} />
+      )}
+      {activeTab === "leads" && (
+        <LeadsTab
+          onConvertLead={setConvertLead}
+          onInspectTenant={handleInspectTenant}
+        />
       )}
       {activeTab === "tenants" && (
         <TenantsTab

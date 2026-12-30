@@ -25,11 +25,12 @@ import {
   validateSubdomain,
   type SubdomainValidationResult,
 } from "../lib/subdomain";
-import type { PlanTier, TenantRecord } from "../types";
+import type { DemoLead, PlanTier, TenantRecord } from "../types";
 
 interface CreateTenantDrawerProps {
   onClose: () => void;
   onViewCreatedTenant: (tenant: TenantRecord) => void;
+  initialLead?: DemoLead | null;
 }
 
 interface CreatedResult {
@@ -98,22 +99,48 @@ function CopyIconButton({
 export function CreateTenantDrawer({
   onClose,
   onViewCreatedTenant,
+  initialLead,
 }: CreateTenantDrawerProps) {
-  const { state, createTenant } = useSuperadmin();
+  const { state, createTenant, updateLead } = useSuperadmin();
 
   const existingSubdomains = useMemo(
     () => state.tenants.map((t) => t.subdomain),
     [state.tenants]
   );
 
+  const parsedInitialType: BusinessCategory =
+    initialLead?.businessTypeKey === "gym" ||
+    initialLead?.businessTypeKey === "salon"
+      ? initialLead.businessTypeKey
+      : "bakery";
+
+  const parsedInitialTheme = (() => {
+    if (initialLead?.selectedThemeKey?.includes("/")) {
+      const [cat, slug] = initialLead.selectedThemeKey.split("/");
+      if (
+        cat === parsedInitialType &&
+        templatesByCategory[parsedInitialType].some((t) => t.slug === slug)
+      ) {
+        return slug;
+      }
+    }
+    return templatesByCategory[parsedInitialType][0].slug;
+  })();
+
   // Split Business name (display) & Domain name (subdomain slug)
-  const [businessName, setBusinessName] = useState("");
-  const [domainName, setDomainName] = useState("");
+  const [businessName, setBusinessName] = useState(
+    initialLead?.businessName ?? ""
+  );
+  const [domainName, setDomainName] = useState(() =>
+    initialLead?.businessName
+      ? suggestDomainFromBusinessName(initialLead.businessName)
+      : ""
+  );
   const [domainEditedManually, setDomainEditedManually] = useState(false);
 
   // Owner contact
-  const [ownerName, setOwnerName] = useState("");
-  const [ownerPhone, setOwnerPhone] = useState("");
+  const [ownerName, setOwnerName] = useState(initialLead?.name ?? "");
+  const [ownerPhone, setOwnerPhone] = useState(initialLead?.phone ?? "");
 
   // Tenant admin login credentials
   const [ownerEmail, setOwnerEmail] = useState("");
@@ -124,11 +151,12 @@ export function CreateTenantDrawer({
   const [showManualPassword, setShowManualPassword] = useState(false);
 
   // Business Type, Theme, Plan & Lifecycle
-  const [businessType, setBusinessType] = useState<BusinessCategory>("bakery");
-  const [themeSlug, setThemeSlug] = useState<string>(
-    templatesByCategory.bakery[0].slug
+  const [businessType, setBusinessType] =
+    useState<BusinessCategory>(parsedInitialType);
+  const [themeSlug, setThemeSlug] = useState<string>(parsedInitialTheme);
+  const [planTier, setPlanTier] = useState<PlanTier>(
+    initialLead?.selectedPlanTier ?? "pro"
   );
-  const [planTier, setPlanTier] = useState<PlanTier>("pro");
   const [status, setStatus] = useState<"trial" | "active">("trial");
   const [expiryDate, setExpiryDate] = useState<string>(() => futureDateStr(14));
   const [internalNotes, setInternalNotes] = useState("");
@@ -352,6 +380,13 @@ export function CreateTenantDrawer({
         tenant: result.tenant,
         oneTimePassword: result.credentials.temporaryPassword,
       });
+
+      if (initialLead) {
+        void updateLead(initialLead.id, {
+          status: "converted",
+          convertedTenantId: result.tenant.id,
+        });
+      }
     } catch (err) {
       setFormError(
         err instanceof ApiClientError

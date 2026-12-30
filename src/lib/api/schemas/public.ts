@@ -18,6 +18,16 @@ export const createDemoLeadSchema = z.object({
     .default("bakery"),
   selectedThemeKey: z.string().trim().max(100).nullable().optional(),
   selectedPlanTier: z.enum(["normal", "pro", "super"]).nullable().optional(),
+  source: z.enum(["form", "chatbot"]).optional().default("form"),
+  chatSessionId: z.string().uuid().nullable().optional(),
+  chatSummary: z.string().trim().max(1000).optional().default(""),
+});
+
+export const assistantMessageSchema = z.object({
+  sessionId: z.string().uuid().nullable().optional(),
+  visitorKey: z.string().trim().min(8).max(128),
+  message: z.string().trim().min(1, "Type a message or pick a quick option.").max(500),
+  sourcePath: z.string().trim().max(200).optional().default("/"),
 });
 
 export const createCustomerRequestSchema = z.object({

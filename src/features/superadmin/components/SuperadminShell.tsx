@@ -5,7 +5,7 @@ import Link from "next/link";
 import { siteConfig } from "@/config/site";
 import { cn } from "@/lib/cn";
 import { useSuperadmin } from "../context/SuperadminContext";
-import type { SuperadminTab, TenantRecord } from "../types";
+import type { DemoLead, SuperadminTab, TenantRecord } from "../types";
 import { CreateTenantDrawer } from "./CreateTenantDrawer";
 
 interface NavGroup {
@@ -18,6 +18,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: "Platform",
     items: [
       { id: "overview", label: "Overview" },
+      { id: "leads", label: "Leads" },
       { id: "tenants", label: "Tenants" },
       { id: "billing", label: "Billing" },
     ],
@@ -34,6 +35,7 @@ const NAV_GROUPS: NavGroup[] = [
 
 const TAB_TITLES: Record<SuperadminTab, string> = {
   overview: "Overview",
+  leads: "Leads",
   tenants: "Tenants",
   billing: "Billing",
   catalog: "Catalog & Flags",
@@ -51,6 +53,13 @@ function NavIcon({ id }: { id: SuperadminTab }) {
           <rect width="7" height="7" x="14" y="3" rx="1" />
           <rect width="7" height="7" x="14" y="14" rx="1" />
           <rect width="7" height="7" x="3" y="14" rx="1" />
+        </svg>
+      );
+    case "leads":
+      return (
+        <svg className={common} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
+          <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
         </svg>
       );
     case "tenants":
@@ -101,6 +110,8 @@ interface SuperadminShellProps {
   activeTab: SuperadminTab;
   onSelectTab: (tab: SuperadminTab) => void;
   onInspectTenant: (tenantId: string) => void;
+  convertLead: DemoLead | null;
+  onClearConvertLead: () => void;
   children: ReactNode;
 }
 
@@ -108,6 +119,8 @@ export function SuperadminShell({
   activeTab,
   onSelectTab,
   onInspectTenant,
+  convertLead,
+  onClearConvertLead,
   children,
 }: SuperadminShellProps) {
   const {
@@ -123,6 +136,8 @@ export function SuperadminShell({
   const [createOpen, setCreateOpen] = useState(false);
 
   const flaggedCount = state.tenants.filter((t) => t.flaggedContent).length;
+  const newLeadsCount = state.leads.filter((l) => l.status === "new").length;
+  const drawerVisible = createOpen || Boolean(convertLead);
 
   useEffect(() => {
     if (!sidebarOpen) return;
@@ -210,6 +225,11 @@ export function SuperadminShell({
                         </span>
                         <span>{item.label}</span>
                       </span>
+                      {item.id === "leads" && newLeadsCount > 0 && (
+                        <span className="rounded-full bg-[#eff6ff] px-1.5 py-[1px] text-[10.5px] font-semibold tabular-nums text-[#1d4ed8]">
+                          {newLeadsCount}
+                        </span>
+                      )}
                       {item.id === "tenants" && flaggedCount > 0 && (
                         <span className="rounded-full bg-[#fef2f2] px-1.5 py-[1px] text-[10.5px] font-semibold tabular-nums text-[#b91c1c]">
                           {flaggedCount}
@@ -330,11 +350,16 @@ export function SuperadminShell({
         </main>
       </div>
 
-      {createOpen && (
+      {drawerVisible && (
         <CreateTenantDrawer
-          onClose={() => setCreateOpen(false)}
+          initialLead={convertLead}
+          onClose={() => {
+            setCreateOpen(false);
+            onClearConvertLead();
+          }}
           onViewCreatedTenant={(tenant: TenantRecord) => {
             setCreateOpen(false);
+            onClearConvertLead();
             onInspectTenant(tenant.id);
           }}
         />
