@@ -1,5 +1,6 @@
 import "server-only";
 
+import { BUSINESS_TYPES } from "@/config/business-types";
 import { faqItems, pricingPlans } from "@/features/marketing/data/landing-content";
 import { themeShowcaseItems } from "@/features/marketing/data/theme-showcase";
 
@@ -10,7 +11,7 @@ export interface AssistantResponse {
   themeKeys?: string[];
   suggestions: string[];
   openLeadForm?: boolean;
-  leadBusinessType?: "bakery" | "gym" | "salon" | "other";
+  leadBusinessType?: string;
   showWhatsApp?: boolean;
 }
 
@@ -22,15 +23,12 @@ interface IntentRule {
 }
 
 const DEFAULT_CHIPS = [
-  "Show bakery themes",
-  "Show gym themes",
-  "Show salon themes",
+  ...BUSINESS_TYPES.slice(0, 4).map((bt) => `Show ${bt.shortLabel.toLowerCase()} themes`),
   "How does pricing work?",
-  "Can I update my site myself?",
   "Book a demo",
 ];
 
-function getThemeKeysByCategory(category: "bakery" | "gym" | "salon"): string[] {
+function getThemeKeysByCategory(category: string): string[] {
   return themeShowcaseItems
     .filter((item) => item.template.category === category)
     .map((item) => item.key);
@@ -40,68 +38,45 @@ function getAllThemeKeys(): string[] {
   return themeShowcaseItems.map((item) => item.key);
 }
 
+// Dynamically build an intent rule for every registered Business Type plugin
+const DYNAMIC_THEME_RULES: IntentRule[] = BUSINESS_TYPES.map((bt) => ({
+  intentKey: `themes_${bt.key}`,
+  keywords: bt.assistantKeywords,
+  build: () => ({
+    reply: `Here are our ${bt.themes.length} ready-made ${bt.name} themes. ${bt.assistantPitch} Tap any theme to preview it live:`,
+    intentKey: `themes_${bt.key}`,
+    wasFallback: false,
+    themeKeys: getThemeKeysByCategory(bt.key),
+    suggestions: ["How does pricing work?", "Can I update my site myself?", "Book a demo"],
+    leadBusinessType: bt.key,
+  }),
+}));
+
 const INTENT_RULES: IntentRule[] = [
   {
     intentKey: "greeting",
     keywords: ["hi", "hello", "hey", "namaste", "vanakkam", "good morning", "good evening"],
     build: () => ({
-      reply:
-        "Hi! I can help you explore ready-made themes for your bakery, gym or salon, answer questions about how Elite works, or set up a quick callback.",
+      reply: `Hi! I can help you explore ${themeShowcaseItems.length} ready-made themes across ${BUSINESS_TYPES.map((b) => b.shortLabel).join(", ")}, answer questions about how Elite works, or set up a quick callback.`,
       intentKey: "greeting",
       wasFallback: false,
       suggestions: DEFAULT_CHIPS.slice(0, 5),
     }),
   },
-  {
-    intentKey: "themes_bakery",
-    keywords: ["bakery", "baker", "cake", "pastry", "patisserie", "bread", "sweet"],
-    build: () => ({
-      reply:
-        "Here are our 3 ready-made Bakery themes. Each includes a menu, today's specials board, custom cake enquiry form, gallery and one-tap WhatsApp button. Tap any theme to preview it live:",
-      intentKey: "themes_bakery",
-      wasFallback: false,
-      themeKeys: getThemeKeysByCategory("bakery"),
-      suggestions: ["How does pricing work?", "Can I update my site myself?", "Book a demo"],
-      leadBusinessType: "bakery",
-    }),
-  },
-  {
-    intentKey: "themes_gym",
-    keywords: ["gym", "fitness", "workout", "yoga", "pilates", "trainer", "crossfit", "wellness"],
-    build: () => ({
-      reply:
-        "Here are our 3 ready-made Gym & Wellness themes. Each includes plans & pricing, class timetable, free trial booking requests, trainer profiles and reviews. Tap any theme to preview it live:",
-      intentKey: "themes_gym",
-      wasFallback: false,
-      themeKeys: getThemeKeysByCategory("gym"),
-      suggestions: ["How does pricing work?", "Do I need my own domain?", "Book a demo"],
-      leadBusinessType: "gym",
-    }),
-  },
-  {
-    intentKey: "themes_salon",
-    keywords: ["salon", "parlour", "parlor", "beauty", "hair", "bridal", "spa", "barber", "makeup", "skin"],
-    build: () => ({
-      reply:
-        "Here are our 3 ready-made Salon themes. Each includes a service menu with duration, offers & bridal packages, appointment request form, stylist profiles and lookbook. Tap any theme to preview it live:",
-      intentKey: "themes_salon",
-      wasFallback: false,
-      themeKeys: getThemeKeysByCategory("salon"),
-      suggestions: ["How does pricing work?", "Can I update my site myself?", "Book a demo"],
-      leadBusinessType: "salon",
-    }),
-  },
+  ...DYNAMIC_THEME_RULES,
   {
     intentKey: "themes_all",
     keywords: ["theme", "themes", "template", "templates", "demo", "demos", "sample", "preview", "design", "designs"],
     phrases: ["show themes", "live demo", "see website"],
     build: () => ({
-      reply:
-        "We have 9 live ready-made themes across Bakery, Gym and Salon. Pick your business type below or tap a theme card to inspect it in desktop or mobile view:",
+      reply: `We have ${themeShowcaseItems.length} live ready-made themes across ${BUSINESS_TYPES.length} business types (${BUSINESS_TYPES.map((b) => b.shortLabel).join(", ")}). Pick one below or tap any card to preview desktop and mobile:`,
       intentKey: "themes_all",
       wasFallback: false,
       themeKeys: getAllThemeKeys().slice(0, 6),
-      suggestions: ["Show bakery themes", "Show gym themes", "Show salon themes", "Book a demo"],
+      suggestions: [
+        ...BUSINESS_TYPES.slice(0, 3).map((b) => `Show ${b.shortLabel.toLowerCase()} themes`),
+        "Book a demo",
+      ],
     }),
   },
   {
@@ -115,7 +90,7 @@ const INTENT_RULES: IntentRule[] = [
       wasFallback: false,
       openLeadForm: true,
       showWhatsApp: true,
-      suggestions: ["Show bakery themes", "Show gym themes", "Show salon themes"],
+      suggestions: DEFAULT_CHIPS.slice(0, 3),
     }),
   },
   {

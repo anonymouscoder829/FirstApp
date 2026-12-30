@@ -12,11 +12,11 @@ interface DashboardTabProps {
   onNavigateTab: (tab: TenantAdminTab) => void;
 }
 
-function getGreeting(): string {
+function getGreetingKey(): "greetingMorning" | "greetingAfternoon" | "greetingEvening" {
   const hour = new Date().getHours();
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
+  if (hour < 12) return "greetingMorning";
+  if (hour < 17) return "greetingAfternoon";
+  return "greetingEvening";
 }
 
 function formatShortDate(raw: string): string {
@@ -39,6 +39,8 @@ export function DashboardTab({ onNavigateTab }: DashboardTabProps) {
     canManageSection,
     hasFeature,
     showToast,
+    locale,
+    t,
   } = useTenantAdmin();
   const [copiedUrl, setCopiedUrl] = useState(false);
 
@@ -80,29 +82,32 @@ export function DashboardTab({ onNavigateTab }: DashboardTabProps) {
   const checklist = [
     canContact && {
       id: "address",
-      label: "Add your real street address",
-      hint: "Helps local customers find you on Maps",
+      label: t("checklistAddress"),
+      hint: t("checklistAddressHint"),
       done: hasRealAddress,
       tab: "contact" as const,
     },
     {
       id: "logo",
-      label: "Upload your business logo",
-      hint: "Shows in your site header, footer & login page",
+      label: t("checklistLogo"),
+      hint: t("checklistLogoHint"),
       done: Boolean(workspace.headerLogoUrl || workspace.primaryLogoUrl),
       tab: "logo" as const,
     },
     canSchedule && {
       id: "hours",
-      label: "Confirm your opening hours",
-      hint: `${workspace.schedule.length} slots configured`,
+      label: t("checklistHours"),
+      hint: t("checklistHoursHint", { count: workspace.schedule.length }),
       done: workspace.schedule.length > 0,
       tab: "schedule" as const,
     },
     canHighlights && {
       id: "highlight",
-      label: `Post your first ${labels.highlightSingular}`,
-      hint: "Drives repeat visits & WhatsApp shares",
+      label:
+        locale === "en"
+          ? `Post your first ${labels.highlightSingular}`
+          : t("checklistOffer"),
+      hint: t("checklistOfferHint"),
       done: activeHighlights.length > 0,
       tab: "highlights" as const,
     },
@@ -145,51 +150,54 @@ export function DashboardTab({ onNavigateTab }: DashboardTabProps) {
               }
             >
               {workspace.status === "inactive"
-                ? "Suspended"
+                ? t("statusSuspended")
                 : workspace.status === "trial"
-                  ? "Trial active"
-                  : "Live"}
+                  ? t("statusTrial")
+                  : t("statusLive")}
             </StatusPill>
             <button
               type="button"
               onClick={() => void handleCopyUrl()}
               className="cursor-pointer font-mono text-[12px] text-[var(--adm-muted)] hover:text-[var(--adm-text)] hover:underline"
             >
-              {copiedUrl ? "Copied!" : displayDomain}
+              {copiedUrl ? t("copiedLink") : displayDomain}
             </button>
           </div>
-          <h1 className="text-[22px] font-semibold tracking-[-0.025em] text-[var(--adm-text)] sm:text-[24px]">
-            {getGreeting()}, {workspace.ownerName}
+          <h1 className="text-[22px] font-semibold leading-snug tracking-[-0.025em] text-[var(--adm-text)] sm:text-[24px]">
+            {t(getGreetingKey())}, {workspace.ownerName}
           </h1>
           <p className="mt-0.5 text-[13px] text-[var(--adm-muted)]">
-            Here&apos;s how {workspace.businessName} is looking today.
+            {t("dashboardSubtitle", { name: workspace.businessName })}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {canHighlights && (
             <AdminButton onClick={() => onNavigateTab("highlights")}>
-              + {labels.addHighlightLabel}
+              + {locale === "en" ? labels.addHighlightLabel : t("add")}
             </AdminButton>
           )}
           <AdminButton
             variant="secondary"
             onClick={() => void handleCopyUrl()}
           >
-            {copiedUrl ? "Copied link" : "Copy link"}
+            {copiedUrl ? t("copiedLink") : t("copyLink")}
           </AdminButton>
         </div>
       </div>
 
       {/* 4 Calm KPI Metrics Row */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div
+        data-tour="dashboard-overview"
+        className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+      >
         <button
           type="button"
           onClick={() => canInbox && onNavigateTab("requests")}
           className="cursor-pointer rounded-[var(--adm-radius-lg)] border border-[var(--adm-border)] bg-[var(--adm-surface)] p-4 text-left shadow-[var(--adm-shadow-xs)] transition-colors hover:bg-[var(--adm-surface-hover)]"
         >
-          <p className="text-[12px] font-medium text-[var(--adm-muted)]">
-            New enquiries
+          <p className="text-[12px] font-medium leading-snug text-[var(--adm-muted)]">
+            {t("kpiNewEnquiries")}
           </p>
           <div className="mt-1.5 flex items-baseline gap-2">
             <span className="text-[24px] font-semibold tabular-nums leading-none text-[var(--adm-text)]">
@@ -197,7 +205,7 @@ export function DashboardTab({ onNavigateTab }: DashboardTabProps) {
             </span>
             {canInbox && newRequests.length > 0 && (
               <span className="text-[11.5px] font-medium text-[var(--adm-accent-ink)]">
-                Needs reply
+                {t("kpiNeedsReply")}
               </span>
             )}
           </div>
@@ -208,8 +216,10 @@ export function DashboardTab({ onNavigateTab }: DashboardTabProps) {
           onClick={() => canHighlights && onNavigateTab("highlights")}
           className="cursor-pointer rounded-[var(--adm-radius-lg)] border border-[var(--adm-border)] bg-[var(--adm-surface)] p-4 text-left shadow-[var(--adm-shadow-xs)] transition-colors hover:bg-[var(--adm-surface-hover)]"
         >
-          <p className="text-[12px] font-medium text-[var(--adm-muted)]">
-            Active {labels.highlightsNav.toLowerCase()}
+          <p className="text-[12px] font-medium leading-snug text-[var(--adm-muted)]">
+            {locale === "en"
+              ? `Active ${labels.highlightsNav.toLowerCase()}`
+              : t("kpiActiveOffers")}
           </p>
           <p className="mt-1.5 text-[24px] font-semibold tabular-nums leading-none text-[var(--adm-text)]">
             {canHighlights ? activeHighlights.length : "—"}
@@ -221,8 +231,8 @@ export function DashboardTab({ onNavigateTab }: DashboardTabProps) {
           onClick={() => canCatalogue && onNavigateTab("catalogue")}
           className="cursor-pointer rounded-[var(--adm-radius-lg)] border border-[var(--adm-border)] bg-[var(--adm-surface)] p-4 text-left shadow-[var(--adm-shadow-xs)] transition-colors hover:bg-[var(--adm-surface-hover)]"
         >
-          <p className="text-[12px] font-medium text-[var(--adm-muted)]">
-            {labels.catalogueNav} live
+          <p className="text-[12px] font-medium leading-snug text-[var(--adm-muted)]">
+            {locale === "en" ? `${labels.catalogueNav} live` : t("kpiItemsLive")}
           </p>
           <p className="mt-1.5 text-[24px] font-semibold tabular-nums leading-none text-[var(--adm-text)]">
             {canCatalogue
@@ -236,8 +246,8 @@ export function DashboardTab({ onNavigateTab }: DashboardTabProps) {
           onClick={() => onNavigateTab("billing")}
           className="cursor-pointer rounded-[var(--adm-radius-lg)] border border-[var(--adm-border)] bg-[var(--adm-surface)] p-4 text-left shadow-[var(--adm-shadow-xs)] transition-colors hover:bg-[var(--adm-surface-hover)]"
         >
-          <div className="flex items-center justify-between text-[12px] font-medium text-[var(--adm-muted)]">
-            <span>Storage</span>
+          <div className="flex items-center justify-between text-[12px] font-medium leading-snug text-[var(--adm-muted)]">
+            <span>{t("kpiStorage")}</span>
             <span className="tabular-nums">{storagePct}%</span>
           </div>
           <p className="mt-1.5 text-[18px] font-semibold tabular-nums leading-none text-[var(--adm-text)]">
@@ -265,10 +275,13 @@ export function DashboardTab({ onNavigateTab }: DashboardTabProps) {
               <div className="flex items-center justify-between gap-3 border-b border-[var(--adm-border)] px-5 py-3.5">
                 <div>
                   <h2 className="text-[14px] font-semibold text-[var(--adm-text)]">
-                    Finish setting up your website
+                    {t("checklistTitle")}
                   </h2>
                   <p className="text-[12px] text-[var(--adm-muted)]">
-                    {completedCount} of {checklist.length} done · Replace starter details with your own
+                    {t("checklistProgress", {
+                      done: completedCount,
+                      total: checklist.length,
+                    })}
                   </p>
                 </div>
                 <span className="text-[12px] font-semibold tabular-nums text-[var(--adm-accent-ink)]">
@@ -318,7 +331,7 @@ export function DashboardTab({ onNavigateTab }: DashboardTabProps) {
                       </div>
                       {!item.done && (
                         <span className="shrink-0 text-[12px] font-medium text-[var(--adm-accent-ink)]">
-                          Start →
+                          {t("startBtn")}
                         </span>
                       )}
                     </button>
@@ -334,12 +347,12 @@ export function DashboardTab({ onNavigateTab }: DashboardTabProps) {
               <div className="flex items-center justify-between border-b border-[var(--adm-border)] px-5 py-3.5">
                 <div>
                   <h2 className="text-[14px] font-semibold text-[var(--adm-text)]">
-                    Recent enquiries
+                    {t("recentEnquiries")}
                   </h2>
                   <p className="text-[12px] text-[var(--adm-muted)]">
                     {newRequests.length === 0
-                      ? "All caught up — no unread messages"
-                      : `${newRequests.length} waiting for your reply`}
+                      ? t("allCaughtUp")
+                      : `${newRequests.length} ${t("kpiNeedsReply").toLowerCase()}`}
                   </p>
                 </div>
                 <button
@@ -347,7 +360,7 @@ export function DashboardTab({ onNavigateTab }: DashboardTabProps) {
                   onClick={() => onNavigateTab("requests")}
                   className="cursor-pointer text-[12.5px] font-medium text-[var(--adm-accent-ink)] hover:underline"
                 >
-                  Open inbox →
+                  {t("openInbox")}
                 </button>
               </div>
 
@@ -401,10 +414,10 @@ export function DashboardTab({ onNavigateTab }: DashboardTabProps) {
         {/* Counter-ready QR Card */}
         <AdminCard className="flex flex-col items-center p-5 text-center lg:self-start">
           <h2 className="text-[14px] font-semibold text-[var(--adm-text)]">
-            Shop counter QR
+            {t("shopQrTitle")}
           </h2>
           <p className="mt-0.5 text-[12px] text-[var(--adm-muted)]">
-            Print for your desk, bill or menu
+            {t("shopQrHint")}
           </p>
 
           <div className="my-4 rounded-xl border border-[#e5e7eb] bg-white p-3 shadow-xs">
@@ -448,7 +461,7 @@ export function DashboardTab({ onNavigateTab }: DashboardTabProps) {
               showToast("QR code PNG downloaded");
             }}
           >
-            Download QR PNG
+            {t("downloadQr")}
           </AdminButton>
         </AdminCard>
       </div>

@@ -5,7 +5,7 @@ import { useTenantAdmin } from "../context/TenantAdminContext";
 import { AdminButton, inputCls, labelCls } from "./ui";
 
 export function ForcePasswordModal({ standalone = false }: { standalone?: boolean }) {
-  const { changePassword, logout } = useTenantAdmin();
+  const { changePassword, logout, t } = useTenantAdmin();
   const [nextPw, setNextPw] = useState("");
   const [confirmPw, setConfirmPw] = useState("");
   const [saving, setSaving] = useState(false);
@@ -45,24 +45,23 @@ export function ForcePasswordModal({ standalone = false }: { standalone?: boolea
         aria-modal="true"
         className="w-full max-w-[420px] rounded-[var(--adm-radius-lg)] border border-[var(--adm-border)] bg-[var(--adm-surface)] p-6 shadow-[var(--adm-shadow)]"
       >
-        <h2 className="text-[20px] font-bold text-[var(--adm-text)] [font-family:var(--adm-heading-font)]">
-          Set your new password
+        <h2 className="text-[20px] font-bold leading-snug text-[var(--adm-text)] [font-family:var(--adm-heading-font)]">
+          {t("forcePwTitle")}
         </h2>
         <p className="mt-1.5 text-[13px] leading-[1.55] text-[var(--adm-muted)]">
-          Since this is your first sign-in, please replace your temporary
-          password to keep your site safe.
+          {t("forcePwSubtitle")}
         </p>
 
         <form onSubmit={handleSubmit} className="mt-5 flex flex-col gap-3.5">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="fp-new" className={labelCls}>
-              New password
+              {t("newPasswordLabel")}
             </label>
             <input
               id="fp-new"
               type="password"
               required
-              placeholder="Min 8 chars, letters & number"
+              placeholder={t("pwHint")}
               value={nextPw}
               onChange={(e) => {
                 setNextPw(e.target.value);
@@ -74,13 +73,13 @@ export function ForcePasswordModal({ standalone = false }: { standalone?: boolea
 
           <div className="flex flex-col gap-1.5">
             <label htmlFor="fp-confirm" className={labelCls}>
-              Confirm password
+              {t("confirmPasswordLabel")}
             </label>
             <input
               id="fp-confirm"
               type="password"
               required
-              placeholder="Re-enter password"
+              placeholder={t("confirmPasswordLabel")}
               value={confirmPw}
               onChange={(e) => {
                 setConfirmPw(e.target.value);
@@ -96,8 +95,8 @@ export function ForcePasswordModal({ standalone = false }: { standalone?: boolea
             </p>
           )}
 
-          <AdminButton type="submit" disabled={saving} className="mt-1 w-full">
-            {saving ? "Saving…" : "Save password & continue"}
+          <AdminButton type="submit" disabled={saving} className="mt-1 min-h-10 w-full leading-snug">
+            {saving ? t("saving") : t("savePwAndContinue")}
           </AdminButton>
         </form>
 
@@ -108,7 +107,7 @@ export function ForcePasswordModal({ standalone = false }: { standalone?: boolea
               onClick={() => void logout()}
               className="cursor-pointer text-[12.5px] font-medium text-[var(--adm-muted)] hover:text-[var(--adm-text)] hover:underline"
             >
-              Sign out &amp; use a different account
+              {t("signOutDifferent")}
             </button>
           </div>
         )}

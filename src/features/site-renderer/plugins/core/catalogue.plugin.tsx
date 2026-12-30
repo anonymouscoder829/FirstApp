@@ -23,9 +23,10 @@ function CatalogueSection({ ctx, config }: SectionComponentProps) {
       : items;
 
   const renderAttributes = (item: (typeof items)[number]) => {
-    const meta = [item.weight, item.dietaryTag, item.cycle, item.duration].filter(
-      Boolean
-    );
+    const attrValues = item.attributes
+      ? Object.values(item.attributes).filter(Boolean)
+      : [item.weight, item.dietaryTag, item.cycle, item.duration].filter(Boolean);
+    const meta = Array.from(new Set(attrValues));
     if (meta.length === 0) return null;
     return (
       <div className="mt-2.5 flex flex-wrap gap-1.5">

@@ -45,7 +45,8 @@ function statusTone(status: RequestStatus): "accent" | "ok" | "neutral" | "warn"
 }
 
 export function RequestsTab() {
-  const { workspace, tenantApi, patchWorkspace, showToast } = useTenantAdmin();
+  const { workspace, tenantApi, patchWorkspace, showToast, locale, t } =
+    useTenantAdmin();
   const [filter, setFilter] = useState<"all" | RequestStatus>("all");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -151,6 +152,13 @@ export function RequestsTab() {
     }
   }
 
+  function statusLabel(st: RequestStatus): string {
+    if (st === "new") return t("statusNew");
+    if (st === "replied") return t("statusReplied");
+    if (st === "done") return t("statusDone");
+    return t("statusArchived");
+  }
+
   function renderDetail(req: TenantRequestItem) {
     const cleanPhone = req.phone.replace(/\D/g, "");
     const isBusy = busyId === req.id;
@@ -164,7 +172,7 @@ export function RequestsTab() {
                 {req.customerName}
               </h2>
               <StatusPill tone={statusTone(req.status)}>
-                {req.status}
+                {statusLabel(req.status)}
               </StatusPill>
             </div>
             <p className="mt-0.5 text-[12px] text-[var(--adm-muted)]">
@@ -177,7 +185,7 @@ export function RequestsTab() {
                 href={`tel:${cleanPhone}`}
                 className="inline-flex h-8 items-center rounded-[var(--adm-radius-sm)] border border-[var(--adm-border)] bg-[var(--adm-surface)] px-3 text-[12.5px] font-medium text-[var(--adm-text)] hover:bg-[var(--adm-surface-hover)]"
               >
-                Call
+                {t("callBtn")}
               </a>
             )}
             <a
@@ -187,9 +195,9 @@ export function RequestsTab() {
               onClick={() => {
                 if (req.status === "new") void setStatus(req.id, "replied");
               }}
-              className="inline-flex h-8 items-center rounded-[var(--adm-radius-sm)] bg-[var(--adm-accent)] px-3 text-[12.5px] font-semibold text-[var(--adm-accent-text)] hover:brightness-95"
+              className="inline-flex min-h-8 items-center rounded-[var(--adm-radius-sm)] bg-[var(--adm-accent)] px-3 py-1.5 text-[12.5px] font-semibold leading-snug text-[var(--adm-accent-text)] hover:brightness-95"
             >
-              Reply on WhatsApp ↗
+              {t("replyWhatsApp")}
             </a>
           </div>
         </div>
@@ -197,7 +205,7 @@ export function RequestsTab() {
         {/* Status segmented control */}
         <div>
           <p className="mb-1.5 text-[11.5px] font-medium text-[var(--adm-muted)]">
-            Update status
+            {t("updateStatus")}
           </p>
           <div className="grid grid-cols-4 gap-1 rounded-[var(--adm-radius-sm)] border border-[var(--adm-border)] bg-[var(--adm-bg)] p-1">
             {(["new", "replied", "done", "archived"] as RequestStatus[]).map((st) => (
@@ -207,13 +215,13 @@ export function RequestsTab() {
                 disabled={isBusy}
                 onClick={() => void setStatus(req.id, st)}
                 className={cn(
-                  "h-7 cursor-pointer rounded-[6px] text-[12px] font-medium capitalize transition-colors disabled:opacity-50",
+                  "min-h-7 cursor-pointer rounded-[6px] px-1 py-1 text-[12px] font-medium leading-snug transition-colors disabled:opacity-50",
                   req.status === st
                     ? "bg-[var(--adm-surface)] font-semibold text-[var(--adm-text)] shadow-xs"
                     : "text-[var(--adm-muted)] hover:text-[var(--adm-text)]"
                 )}
               >
-                {st}
+                {statusLabel(st)}
               </button>
             ))}
           </div>
@@ -229,7 +237,7 @@ export function RequestsTab() {
         {/* Metadata */}
         <dl className="divide-y divide-[var(--adm-border-subtle)] rounded-[var(--adm-radius)] border border-[var(--adm-border)]">
           <div className="flex justify-between gap-4 px-4 py-2.5 text-[12.5px]">
-            <dt className="text-[var(--adm-muted)]">Phone</dt>
+            <dt className="text-[var(--adm-muted)]">{t("phoneLabel")}</dt>
             <dd className="font-medium tabular-nums text-[var(--adm-text)]">
               {req.phone}
             </dd>
@@ -253,7 +261,7 @@ export function RequestsTab() {
             htmlFor="req-note-input"
             className="text-[12px] font-medium text-[var(--adm-muted)]"
           >
-            Private team note (never visible to customer)
+            {t("teamNoteLabel")}
           </label>
           <textarea
             id="req-note-input"
@@ -272,7 +280,7 @@ export function RequestsTab() {
               className="text-[var(--adm-danger-text)]"
               onClick={() => setConfirmDelete(req)}
             >
-              Delete enquiry
+              {t("deleteEnquiry")}
             </AdminButton>
             <AdminButton
               variant="secondary"
@@ -282,7 +290,7 @@ export function RequestsTab() {
               }
               onClick={() => void saveInternalNote(req.id)}
             >
-              {isBusy ? "Saving…" : "Save note"}
+              {isBusy ? t("saving") : t("saveNote")}
             </AdminButton>
           </div>
         </div>
@@ -293,7 +301,7 @@ export function RequestsTab() {
   return (
     <div>
       <SectionHeader
-        title={labels.requestsTitle}
+        title={locale === "en" ? labels.requestsTitle : t("navInbox")}
         subtitle={labels.requestsSubtitle}
       />
 
@@ -302,11 +310,11 @@ export function RequestsTab() {
         <div className="flex flex-wrap gap-1.5">
           {(
             [
-              { id: "all", label: "Active" },
-              { id: "new", label: "New" },
-              { id: "replied", label: "Replied" },
-              { id: "done", label: "Done" },
-              { id: "archived", label: "Archived" },
+              { id: "all", label: t("statusActive") },
+              { id: "new", label: t("statusNew") },
+              { id: "replied", label: t("statusReplied") },
+              { id: "done", label: t("statusDone") },
+              { id: "archived", label: t("statusArchived") },
             ] as const
           ).map((tab) => {
             const count =
@@ -337,15 +345,15 @@ export function RequestsTab() {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search name, phone or message…"
+          placeholder={t("inboxSearchPlaceholder")}
           className={cn(inputCls, "sm:max-w-[240px]")}
         />
       </div>
 
       {items.length === 0 ? (
         <EmptyState
-          title="No enquiries in this view"
-          description="Customer orders and requests submitted from your live website will land right here."
+          title={t("inboxEmptyTitle")}
+          description={t("inboxEmptyDesc")}
         />
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[0.95fr_1.35fr]">
@@ -394,7 +402,7 @@ export function RequestsTab() {
                       <div className="mt-0.5 flex items-center gap-2 text-[11px] text-[var(--adm-muted)]">
                         <span>{req.typeLabel}</span>
                         <span>·</span>
-                        <span className="capitalize">{req.status}</span>
+                        <span>{statusLabel(req.status)}</span>
                       </div>
                     </button>
                   </li>
@@ -425,7 +433,8 @@ export function RequestsTab() {
         open={Boolean(confirmDelete)}
         title="Delete customer enquiry?"
         description={`This permanently deletes the enquiry from ${confirmDelete?.customerName ?? "this customer"}. This cannot be undone.`}
-        confirmLabel="Delete enquiry"
+        confirmLabel={t("deleteEnquiry")}
+        cancelLabel={t("cancel")}
         busy={busyId === confirmDelete?.id}
         onCancel={() => setConfirmDelete(null)}
         onConfirm={() => void executeDelete()}

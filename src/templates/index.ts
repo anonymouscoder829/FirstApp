@@ -1,43 +1,24 @@
+import {
+  ALL_TEMPLATES,
+  BUSINESS_TYPE_KEYS,
+  CATEGORY_LABELS,
+  TEMPLATES_BY_CATEGORY,
+  getThemePreset,
+} from "@/config/business-types";
 import type { BusinessCategory, TemplateConfig } from "@/types/template";
-import { warmOvenTemplate } from "./bakery/warm-oven";
-import { sweetStudioTemplate } from "./bakery/sweet-studio";
-import { dailyBreadTemplate } from "./bakery/daily-bread";
-import { ironTemplate } from "./gym/iron";
-import { pulseTemplate } from "./gym/pulse";
-import { balanceTemplate } from "./gym/balance";
-import { luxeTemplate } from "./salon/luxe";
-import { bloomTemplate } from "./salon/bloom";
-import { sharpTemplate } from "./salon/sharp";
 
-export const templates: TemplateConfig[] = [
-  warmOvenTemplate,
-  sweetStudioTemplate,
-  dailyBreadTemplate,
-  ironTemplate,
-  pulseTemplate,
-  balanceTemplate,
-  luxeTemplate,
-  bloomTemplate,
-  sharpTemplate,
-];
+export const templates: TemplateConfig[] = ALL_TEMPLATES;
 
-export const templatesByCategory: Record<BusinessCategory, TemplateConfig[]> = {
-  bakery: [warmOvenTemplate, sweetStudioTemplate, dailyBreadTemplate],
-  gym: [ironTemplate, pulseTemplate, balanceTemplate],
-  salon: [luxeTemplate, bloomTemplate, sharpTemplate],
-};
+export const templatesByCategory: Record<BusinessCategory, TemplateConfig[]> =
+  TEMPLATES_BY_CATEGORY;
 
-export const categoryLabels: Record<BusinessCategory, string> = {
-  bakery: "Bakery",
-  gym: "Gym",
-  salon: "Salon",
-};
+export const categoryLabels: Record<BusinessCategory, string> = CATEGORY_LABELS;
 
-export const categoryOrder: BusinessCategory[] = ["bakery", "gym", "salon"];
+export const categoryOrder: BusinessCategory[] = BUSINESS_TYPE_KEYS;
 
 export function getTemplate(
   category: string,
   slug: string
 ): TemplateConfig | undefined {
-  return templates.find((t) => t.category === category && t.slug === slug);
+  return getThemePreset(category, slug);
 }

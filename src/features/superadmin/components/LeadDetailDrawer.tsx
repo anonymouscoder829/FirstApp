@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
 import { getThemePreviewPath } from "@/lib/preview";
-import { categoryLabels, getTemplate } from "@/templates";
+import { getBusinessTypeLabel, isRegisteredBusinessType } from "@/config/business-types";
+import { getTemplate } from "@/templates";
 import type { BusinessCategory } from "@/types/template";
 import { useSuperadmin } from "../context/SuperadminContext";
 import { formatRelativeTime, formatShortDate } from "../lib/format";
@@ -35,7 +36,7 @@ function parseThemeKey(
 ): { category: BusinessCategory; slug: string } | null {
   if (!raw || !raw.includes("/")) return null;
   const [cat, slug] = raw.split("/");
-  if ((cat === "bakery" || cat === "gym" || cat === "salon") && slug) {
+  if (isRegisteredBusinessType(cat) && slug) {
     return { category: cat, slug };
   }
   return null;
@@ -71,13 +72,7 @@ export function LeadDetailDrawer({
   const themeTemplate = parsedTheme
     ? getTemplate(parsedTheme.category, parsedTheme.slug)
     : null;
-  const businessLabel =
-    lead.businessTypeKey === "bakery" ||
-    lead.businessTypeKey === "gym" ||
-    lead.businessTypeKey === "salon"
-      ? categoryLabels[lead.businessTypeKey]
-      : lead.businessTypeKey.charAt(0).toUpperCase() +
-        lead.businessTypeKey.slice(1);
+  const businessLabel = getBusinessTypeLabel(lead.businessTypeKey);
 
   const isDirty =
     notesDraft !== lead.notes || followUpDraft !== (lead.followUpOn ?? "");

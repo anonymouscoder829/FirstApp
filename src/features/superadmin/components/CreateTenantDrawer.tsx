@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { isRegisteredBusinessType } from "@/config/business-types";
 import { ApiClientError, apiRequest } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { getThemePreviewPath } from "@/lib/preview";
@@ -108,11 +109,11 @@ export function CreateTenantDrawer({
     [state.tenants]
   );
 
-  const parsedInitialType: BusinessCategory =
-    initialLead?.businessTypeKey === "gym" ||
-    initialLead?.businessTypeKey === "salon"
-      ? initialLead.businessTypeKey
-      : "bakery";
+  const parsedInitialType: BusinessCategory = isRegisteredBusinessType(
+    initialLead?.businessTypeKey
+  )
+    ? initialLead!.businessTypeKey
+    : categoryOrder[0];
 
   const parsedInitialTheme = (() => {
     if (initialLead?.selectedThemeKey?.includes("/")) {

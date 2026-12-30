@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { useTenantAdmin } from "../context/TenantAdminContext";
+import { LanguageSwitcher } from "./LanguageSwitcher";
 import {
   AdminButton,
   AdminCard,
@@ -25,6 +26,7 @@ export function LogoThemeTab() {
     patchWorkspace,
     changePassword,
     showToast,
+    t,
   } = useTenantAdmin();
 
   const [logoText, setLogoText] = useState(workspace?.logoText ?? "");
@@ -132,19 +134,19 @@ export function LogoThemeTab() {
   const assets = [
     {
       field: "primaryLogoUrl" as const,
-      title: "Primary logo",
+      title: t("primaryLogo"),
       hint: "High resolution PNG or WebP",
       value: workspace.primaryLogoUrl,
     },
     {
       field: "headerLogoUrl" as const,
-      title: "Header logo",
+      title: t("headerLogo"),
       hint: "Compact horizontal navbar logo",
       value: workspace.headerLogoUrl,
     },
     {
       field: "faviconUrl" as const,
-      title: "Browser icon",
+      title: t("faviconLogo"),
       hint: "Square PNG/JPG for browser tabs",
       value: workspace.faviconUrl,
     },
@@ -153,9 +155,14 @@ export function LogoThemeTab() {
   return (
     <div className="flex flex-col gap-5">
       <SectionHeader
-        title="Brand & Password"
-        subtitle="Manage your logo assets, inspect your assigned theme, and update your login password."
+        title={t("brandTitle")}
+        subtitle={t("brandSubtitle")}
       />
+
+      {/* Per-tenant Admin Panel Language */}
+      <AdminCard className="p-5">
+        <LanguageSwitcher variant="card" />
+      </AdminCard>
 
       {/* Wordmark */}
       <AdminCard className="p-5">
@@ -165,7 +172,7 @@ export function LogoThemeTab() {
         >
           <div className="min-w-[220px] flex-1">
             <label htmlFor="logo-text-input" className={labelCls}>
-              Brand wordmark (fallback when no image logo is uploaded)
+              {t("wordmarkLabel")}
             </label>
             <input
               id="logo-text-input"
@@ -185,7 +192,7 @@ export function LogoThemeTab() {
             }
             disabled={savingText || logoText.trim() === workspace.logoText.trim()}
           >
-            {savingText ? "Saving…" : "Save wordmark"}
+            {savingText ? t("saving") : t("saveWordmark")}
           </AdminButton>
         </form>
       </AdminCard>
@@ -220,10 +227,10 @@ export function LogoThemeTab() {
               <div className="mt-auto flex items-center gap-2">
                 <label className="inline-flex h-8 flex-1 cursor-pointer items-center justify-center rounded-[var(--adm-radius-sm)] border border-[var(--adm-border)] bg-[var(--adm-surface)] text-[12px] font-medium text-[var(--adm-text)] hover:bg-[var(--adm-surface-hover)]">
                   {isBusy
-                    ? "Uploading…"
+                    ? t("uploading")
                     : asset.value
-                      ? "Replace"
-                      : "Upload"}
+                      ? t("replace")
+                      : t("upload")}
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/webp,image/gif"
@@ -244,7 +251,7 @@ export function LogoThemeTab() {
                     className="text-[var(--adm-danger-text)]"
                     onClick={() => void handleRemove(asset.field)}
                   >
-                    Remove
+                    {t("remove")}
                   </AdminButton>
                 )}
               </div>
@@ -261,10 +268,10 @@ export function LogoThemeTab() {
               <p className="text-[14px] font-semibold text-[var(--adm-text)]">
                 {template.name}
               </p>
-              <StatusPill tone="neutral">Assigned theme</StatusPill>
+              <StatusPill tone="neutral">{t("assignedTheme")}</StatusPill>
             </div>
             <p className="mt-1 max-w-[520px] text-[12.5px] text-[var(--adm-muted)]">
-              Your website and admin console are locked to this assigned theme. Contact Elite support to request a redesign.
+              {t("assignedThemeNote")}
             </p>
           </div>
           <a
@@ -273,7 +280,7 @@ export function LogoThemeTab() {
             rel="noopener noreferrer"
             className="inline-flex h-8 items-center rounded-[var(--adm-radius-sm)] border border-[var(--adm-border)] bg-[var(--adm-surface)] px-3 text-[12.5px] font-medium text-[var(--adm-text)] hover:bg-[var(--adm-surface-hover)]"
           >
-            View live site ↗
+            {t("viewSite")} ↗
           </a>
         </div>
 
@@ -306,10 +313,11 @@ export function LogoThemeTab() {
       {!isImpersonating && (
         <AdminCard className="p-5">
           <h2 className="text-[14px] font-semibold text-[var(--adm-text)]">
-            Change password
+            {t("changePasswordTitle")}
           </h2>
           <p className="mt-0.5 text-[12.5px] text-[var(--adm-muted)]">
-            Signed in as <strong className="text-[var(--adm-text)]">{workspace.email}</strong>
+            {t("signedInAs")}{" "}
+            <strong className="text-[var(--adm-text)]">{workspace.email}</strong>
           </p>
 
           <form
@@ -318,13 +326,13 @@ export function LogoThemeTab() {
           >
             <div>
               <label htmlFor="sec-new-pw" className={labelCls}>
-                New password
+                {t("newPasswordLabel")}
               </label>
               <input
                 id="sec-new-pw"
                 type="password"
                 required
-                placeholder="Min 8 chars, letters & number"
+                placeholder={t("pwHint")}
                 value={nextPw}
                 onChange={(e) => {
                   setNextPw(e.target.value);
@@ -335,13 +343,13 @@ export function LogoThemeTab() {
             </div>
             <div>
               <label htmlFor="sec-confirm-pw" className={labelCls}>
-                Confirm new password
+                {t("confirmPasswordLabel")}
               </label>
               <input
                 id="sec-confirm-pw"
                 type="password"
                 required
-                placeholder="Re-enter password"
+                placeholder={t("confirmPasswordLabel")}
                 value={confirmPw}
                 onChange={(e) => {
                   setConfirmPw(e.target.value);
@@ -357,7 +365,7 @@ export function LogoThemeTab() {
             )}
             <div className="sm:col-span-2 sm:flex sm:justify-end">
               <AdminButton type="submit" variant="secondary" disabled={savingPw}>
-                {savingPw ? "Updating…" : "Update password"}
+                {savingPw ? t("updatingPassword") : t("updatePasswordBtn")}
               </AdminButton>
             </div>
           </form>

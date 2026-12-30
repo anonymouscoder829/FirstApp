@@ -6,6 +6,7 @@ import {
   TenantAdminProvider,
   useTenantAdmin,
 } from "../context/TenantAdminContext";
+import { getLocaleOption } from "../i18n";
 import { buildAdminThemeVars } from "../lib/admin-theme";
 import type { TenantAdminTab } from "../types";
 import { AboutFaqTab } from "./AboutFaqTab";
@@ -27,9 +28,10 @@ import { TenantAdminLogin } from "./TenantAdminLogin";
 import { TenantAdminShell } from "./TenantAdminShell";
 
 function TenantAdminGate() {
-  const { hydrated, workspace, branding, passwordChangeRequired } =
+  const { hydrated, workspace, branding, passwordChangeRequired, locale } =
     useTenantAdmin();
   const [activeTab, setActiveTab] = useState<TenantAdminTab>("dashboard");
+  const localeFontStack = getLocaleOption(locale).fontStack;
 
   if (!hydrated) {
     return (
@@ -47,9 +49,10 @@ function TenantAdminGate() {
 
     return (
       <div
+        lang={locale}
         style={
           activeTemplate
-            ? buildAdminThemeVars(activeTemplate)
+            ? buildAdminThemeVars(activeTemplate, localeFontStack)
             : ({
                 "--adm-bg": "#f6f7f9",
                 "--adm-surface": "#ffffff",
@@ -64,6 +67,12 @@ function TenantAdminGate() {
                 "--adm-radius-sm": "8px",
                 "--adm-radius-lg": "14px",
                 "--adm-shadow": "0 12px 32px rgba(17,24,39,0.12)",
+                ...(localeFontStack
+                  ? {
+                      "--adm-body-font": localeFontStack,
+                      "--adm-heading-font": localeFontStack,
+                    }
+                  : {}),
               } as CSSProperties)
         }
         className="min-h-screen bg-[var(--adm-bg)] text-[var(--adm-text)] [font-family:var(--adm-body-font)]"

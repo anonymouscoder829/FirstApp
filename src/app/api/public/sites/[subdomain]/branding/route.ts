@@ -19,7 +19,7 @@ export const GET = withApiHandler(
     const { data, error } = await admin
       .from("tenants")
       .select(
-        "subdomain, business_name, logo_text, primary_logo_url, header_logo_url, status, business_types(key), themes(slug)"
+        "subdomain, business_name, logo_text, primary_logo_url, header_logo_url, status, admin_locale, business_types(key), themes(slug)"
       )
       .eq("subdomain", clean)
       .maybeSingle();
@@ -44,6 +44,7 @@ export const GET = withApiHandler(
       primaryLogoUrl: data.primary_logo_url ? String(data.primary_logo_url) : null,
       headerLogoUrl: data.header_logo_url ? String(data.header_logo_url) : null,
       status: String(data.status) as "trial" | "active" | "inactive",
+      adminLocale: String(data.admin_locale ?? "en"),
       businessType: Array.isArray(btJoin) ? btJoin[0]?.key ?? "bakery" : btJoin?.key ?? "bakery",
       themeSlug: Array.isArray(thJoin) ? thJoin[0]?.slug ?? "" : thJoin?.slug ?? "",
     });

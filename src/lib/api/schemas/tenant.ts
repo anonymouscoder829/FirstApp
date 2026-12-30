@@ -16,9 +16,13 @@ const optionalUrlSchema = z
  * Explicitly excludes protected fields (`subdomain`, `theme_id`, `plan_tier`,
  * `status`, `subscription_ends_on`, etc.) — one theme per tenant at creation.
  */
+export const adminLocaleSchema = z.enum(["en", "ta", "hi", "kn", "ml", "te"]);
+
 export const updateTenantSettingsSchema = z
   .object({
     businessName: z.string().trim().min(2).max(120).optional(),
+    adminLocale: adminLocaleSchema.optional(),
+    adminTourCompleted: z.boolean().optional(),
     announcement: z.string().trim().max(300).optional(),
     announcementEnabled: z.boolean().optional(),
     slideshowIntervalSec: z.number().int().min(2).max(30).optional(),

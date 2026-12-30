@@ -1,9 +1,9 @@
 "use client";
 
 import { FormEvent, useMemo, useRef, useState } from "react";
+import { getBusinessTypeManifest } from "@/config/business-types";
 import { cn } from "@/lib/cn";
 import { useTenantAdmin } from "../context/TenantAdminContext";
-import { businessLabels } from "../lib/labels";
 import type { TenantCatalogueItem } from "../types";
 import {
   AdminButton,
@@ -44,7 +44,7 @@ export function CatalogueTab() {
   const [badge, setBadge] = useState("");
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [extraField, setExtraField] = useState("");
-  const [dietaryTag, setDietaryTag] = useState<"Veg" | "Eggless" | "Contains egg">("Veg");
+  const [tagValue, setTagValue] = useState("");
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -74,7 +74,9 @@ export function CatalogueTab() {
   }, [workspace, categoryFilter, query]);
 
   if (!workspace) return null;
-  const labels = businessLabels[workspace.businessType];
+  const manifest = getBusinessTypeManifest(workspace.businessType);
+  const labels = manifest.adminLabels;
+  const catSchema = manifest.catalogueSchema;
 
   function openNew() {
     setName("");
@@ -84,7 +86,7 @@ export function CatalogueTab() {
     setBadge("");
     setImageUrl(null);
     setExtraField("");
-    setDietaryTag("Veg");
+    setTagValue(catSchema.tagOptions?.[0] ?? "");
     uploadedTempRef.current = [];
     setEditing("new");
   }
@@ -96,8 +98,19 @@ export function CatalogueTab() {
     setDescription(item.description);
     setBadge(item.badge ?? "");
     setImageUrl(item.imageUrl ?? null);
-    setExtraField(item.weight ?? item.cycle ?? item.duration ?? "");
-    setDietaryTag(item.dietaryTag ?? "Veg");
+    setExtraField(
+      item.attributes?.[catSchema.extraFieldKey] ??
+        item.weight ??
+        item.cycle ??
+        item.duration ??
+        ""
+    );
+    setTagValue(
+      (catSchema.tagFieldKey ? item.attributes?.[catSchema.tagFieldKey] : undefined) ??
+        item.dietaryTag ??
+        catSchema.tagOptions?.[0] ??
+        ""
+    );
     uploadedTempRef.current = [];
     setEditing(item);
   }
@@ -152,15 +165,12 @@ export function CatalogueTab() {
     const previousSavedUrl =
       editing && editing !== "new" ? editing.imageUrl ?? null : null;
 
-    const attributes: Record<string, string> =
-      workspace!.businessType === "bakery"
-        ? {
-            ...(extraField.trim() ? { weight: extraField.trim() } : {}),
-            dietaryTag,
-          }
-        : workspace!.businessType === "gym"
-          ? { ...(extraField.trim() ? { cycle: extraField.trim() } : {}) }
-          : { ...(extraField.trim() ? { duration: extraField.trim() } : {}) };
+    const attributes: Record<string, string> = {
+      ...(extraField.trim() ? { [catSchema.extraFieldKey]: extraField.trim() } : {}),
+      ...(catSchema.tagFieldKey && tagValue.trim()
+        ? { [catSchema.tagFieldKey]: tagValue.trim() }
+        : {}),
+    };
 
     const payload = {
       name: name.trim(),
@@ -365,15 +375,26 @@ export function CatalogueTab() {
                                 {item.badge}
                               </span>
                             )}
-                            {item.dietaryTag && (
-                              <span className="rounded bg-[var(--adm-surface-alt)] px-1.5 py-0.5 text-[10px] text-[var(--adm-muted)]">
-                                {item.dietaryTag}
-                              </span>
-                            )}
+                            {catSchema.tagFieldKey &&
+                              (item.attributes?.[catSchema.tagFieldKey] || item.dietaryTag) && (
+                                <span className="rounded bg-[var(--adm-surface-alt)] px-1.5 py-0.5 text-[10px] text-[var(--adm-muted)]">
+                                  {item.attributes?.[catSchema.tagFieldKey] ?? item.dietaryTag}
+                                </span>
+                              )}
                           </div>
-                          {(item.weight || item.cycle || item.duration || item.description) && (
+                          {(item.attributes?.[catSchema.extraFieldKey] ||
+                            item.weight ||
+                            item.cycle ||
+                            item.duration ||
+                            item.description) && (
                             <p className="mt-0.5 line-clamp-1 max-w-[320px] text-[12px] text-[var(--adm-muted)]">
-                              {[item.weight ?? item.cycle ?? item.duration, item.description]
+                              {[
+                                item.attributes?.[catSchema.extraFieldKey] ??
+                                  item.weight ??
+                                  item.cycle ??
+                                  item.duration,
+                                item.description,
+                              ]
                                 .filter(Boolean)
                                 .join(" · ")}
                             </p>
@@ -589,21 +610,11 @@ export function CatalogueTab() {
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="cat-extra" className={labelCls}>
-                  {workspace.businessType === "bakery"
-                    ? "Weight / pack"
-                    : workspace.businessType === "gym"
-                      ? "Billing cycle"
-                      : "Duration"}
+                  {catSchema.extraFieldLabel}
                 </label>
                 <input
                   id="cat-extra"
-                  placeholder={
-                    workspace.businessType === "bakery"
-                      ? "e.g. 500g, 1kg"
-                      : workspace.businessType === "gym"
-                        ? "e.g. Monthly"
-                        : "e.g. 45 min"
-                  }
+                  placeholder={catSchema.extraFieldPlaceholder}
                   value={extraField}
                   onChange={(e) => setExtraField(e.target.value)}
                   className={inputCls}
@@ -624,18 +635,18 @@ export function CatalogueTab() {
               </div>
             </div>
 
-            {workspace.businessType === "bakery" && (
+            {catSchema.tagFieldKey && catSchema.tagOptions && catSchema.tagOptions.length > 0 && (
               <div className="flex flex-col gap-1.5">
-                <span className={labelCls}>Dietary tag</span>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {(["Veg", "Eggless", "Contains egg"] as const).map((tag) => (
+                <span className={labelCls}>{catSchema.tagLabel ?? "Tag"}</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {catSchema.tagOptions.map((tag) => (
                     <button
                       key={tag}
                       type="button"
-                      onClick={() => setDietaryTag(tag)}
+                      onClick={() => setTagValue(tag)}
                       className={cn(
-                        "h-8 cursor-pointer rounded-[var(--adm-radius-sm)] border text-[12px] font-medium",
-                        dietaryTag === tag
+                        "h-8 cursor-pointer rounded-[var(--adm-radius-sm)] border px-3 text-[12px] font-medium",
+                        tagValue === tag
                           ? "border-[var(--adm-accent-border)] bg-[var(--adm-accent-soft)] font-semibold text-[var(--adm-accent-ink)]"
                           : "border-[var(--adm-border)] bg-[var(--adm-bg)] text-[var(--adm-muted)]"
                       )}

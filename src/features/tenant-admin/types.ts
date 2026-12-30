@@ -52,13 +52,12 @@ export interface TenantCatalogueItem {
   badge?: string;
   imageUrl?: string | null;
   available: boolean;
-  /** Bakery: weight options (e.g. 500g, 1kg). */
+  /** Generic niche attributes stored in DB (e.g. weight, cycle, duration, unit, freshnessTag). */
+  attributes?: Record<string, string>;
+  /** Legacy convenience fields retained for compatibility. */
   weight?: string;
-  /** Bakery: Veg / Eggless tags. */
-  dietaryTag?: "Veg" | "Eggless" | "Contains egg";
-  /** Gym: billing cycle (e.g. Monthly, Quarterly). */
+  dietaryTag?: string;
   cycle?: string;
-  /** Salon: duration (e.g. 45 min). */
   duration?: string;
 }
 
@@ -180,6 +179,8 @@ export interface TenantWorkspaceData {
   themeSlug: string;
   planTier: TenantPlanTier;
   status: "active" | "trial" | "inactive";
+  adminLocale?: "en" | "ta" | "hi" | "kn" | "ml" | "te";
+  adminTourCompletedAt?: string | null;
   expiresOn: string;
   lastPaymentLabel: string;
   mustChangePassword: boolean;

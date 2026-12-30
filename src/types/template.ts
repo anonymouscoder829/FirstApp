@@ -1,4 +1,5 @@
-export type BusinessCategory = "bakery" | "gym" | "salon";
+/** Open-ended business type key driven by the plugin registry & database. */
+export type BusinessCategory = string;
 
 export type NavbarVariant = "nav_1" | "nav_2" | "nav_3";
 export type HeroVariant = "split" | "slider" | "full";

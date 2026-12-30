@@ -50,7 +50,10 @@ function clampRadius(raw: string, maxPx: number, minPx = 4): string {
  * Workspace UI uses a crisp sans-serif (`Inter` / system) with tabular numerals.
  * `--adm-brand-font` is reserved strictly for the business wordmark.
  */
-export function buildAdminThemeVars(template: TemplateConfig): CSSProperties {
+export function buildAdminThemeVars(
+  template: TemplateConfig,
+  fontStackOverride?: string
+): CSSProperties {
   const dark = isDarkColor(template.colors.bg);
   const accentIsLight = !isDarkColor(template.colors.accent);
   // Ensure accent text on soft backgrounds never loses legibility
@@ -60,6 +63,9 @@ export function buildAdminThemeVars(template: TemplateConfig): CSSProperties {
       : !dark && accentIsLight
         ? template.colors.text
         : template.colors.accent;
+  const uiFont =
+    fontStackOverride ??
+    '"Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
 
   return {
     "--adm-bg": template.colors.bg,
@@ -95,10 +101,8 @@ export function buildAdminThemeVars(template: TemplateConfig): CSSProperties {
     "--adm-hero-bg": template.colors.heroBg,
     "--adm-hero-text": template.colors.heroText,
     "--adm-brand-font": template.typography.headingFont,
-    "--adm-heading-font":
-      '"Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif',
-    "--adm-body-font":
-      '"Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif',
+    "--adm-heading-font": uiFont,
+    "--adm-body-font": uiFont,
     "--adm-radius": clampRadius(template.radius, 10),
     "--adm-radius-sm": clampRadius(template.radius, 8),
     "--adm-radius-lg": clampRadius(template.radius, 12),

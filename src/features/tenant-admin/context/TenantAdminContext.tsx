@@ -14,6 +14,16 @@ import { ApiClientError, apiRequest } from "@/lib/api/client";
 import { getLiveTenantUrl } from "@/lib/tenant/url";
 import { getTemplate, templatesByCategory } from "@/templates";
 import type { BusinessCategory, TemplateConfig } from "@/types/template";
+import {
+  ensureLocaleFontLoaded,
+  formatMessage,
+  getCachedDictionary,
+  isAdminLocale,
+  loadAdminDictionary,
+  type AdminLocale,
+  type AdminMessageKey,
+  type AdminMessages,
+} from "../i18n";
 import type { TenantWorkspaceData } from "../types";
 
 export interface PublicTenantBranding {
@@ -23,6 +33,7 @@ export interface PublicTenantBranding {
   primaryLogoUrl: string | null;
   headerLogoUrl: string | null;
   status: "trial" | "active" | "inactive";
+  adminLocale?: AdminLocale;
   businessType: BusinessCategory;
   themeSlug: string;
 }
@@ -47,7 +58,13 @@ interface TenantAdminContextValue {
   passwordChangeRequired: boolean;
   previewVersion: number;
   bumpPreview: () => void;
+  tourOpen: boolean;
+  startTour: () => void;
+  completeTour: () => Promise<void>;
   liveSiteUrl: string;
+  locale: AdminLocale;
+  setLocale: (next: AdminLocale) => Promise<void>;
+  t: (key: AdminMessageKey, vars?: Record<string, string | number>) => string;
   sessionMessage: string | null;
   toast: string | null;
   dismissToast: () => void;
@@ -101,6 +118,12 @@ export function TenantAdminProvider({ children }: { children: ReactNode }) {
   const [brandingError, setBrandingError] = useState<string | null>(null);
   const [passwordChangeRequired, setPasswordChangeRequired] = useState(false);
   const [previewVersion, setPreviewVersion] = useState(0);
+  const [tourOpen, setTourOpen] = useState(false);
+  const tourAutoTriggeredRef = useRef(false);
+  const [locale, setLocaleState] = useState<AdminLocale>("en");
+  const [messages, setMessages] = useState<AdminMessages>(() =>
+    getCachedDictionary("en")
+  );
   const [sessionMessage, setSessionMessage] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -136,6 +159,12 @@ export function TenantAdminProvider({ children }: { children: ReactNode }) {
         appendScopeQuery("/api/tenant/workspace")
       );
       setWorkspace(res.data);
+      if (isAdminLocale(res.data.adminLocale)) {
+        const nextLoc = res.data.adminLocale;
+        setLocaleState(nextLoc);
+        ensureLocaleFontLoaded(nextLoc);
+        void loadAdminDictionary(nextLoc).then(setMessages);
+      }
       setPasswordChangeRequired(false);
       setSessionMessage(null);
       return true;
@@ -176,7 +205,15 @@ export function TenantAdminProvider({ children }: { children: ReactNode }) {
           const bRes = await apiRequest<PublicTenantBranding>(
             `/api/public/sites/${encodeURIComponent(slug)}/branding`
           );
-          if (active) setBranding(bRes.data);
+          if (active) {
+            setBranding(bRes.data);
+            if (isAdminLocale(bRes.data.adminLocale)) {
+              const nextLoc = bRes.data.adminLocale;
+              setLocaleState(nextLoc);
+              ensureLocaleFontLoaded(nextLoc);
+              void loadAdminDictionary(nextLoc).then(setMessages);
+            }
+          }
         } catch (err) {
           if (active) {
             setBrandingError(
@@ -279,6 +316,8 @@ export function TenantAdminProvider({ children }: { children: ReactNode }) {
       await apiRequest("/api/auth/logout", { method: "POST" });
     } finally {
       impersonateTenantIdRef.current = null;
+      tourAutoTriggeredRef.current = false;
+      setTourOpen(false);
       setWorkspace(null);
       setPasswordChangeRequired(false);
     }
@@ -416,6 +455,75 @@ export function TenantAdminProvider({ children }: { children: ReactNode }) {
     return getLiveTenantUrl(workspace.subdomain);
   }, [workspace]);
 
+  const setLocale = useCallback(
+    async (next: AdminLocale) => {
+      setLocaleState(next);
+      ensureLocaleFontLoaded(next);
+      const dict = await loadAdminDictionary(next);
+      setMessages(dict);
+
+      // Persist per-tenant preference in DB when authenticated
+      if (workspace) {
+        try {
+          await apiRequest(appendScopeQuery("/api/tenant/settings"), {
+            method: "PATCH",
+            body: JSON.stringify({ adminLocale: next }),
+          });
+          setWorkspace((prev) =>
+            prev ? { ...prev, adminLocale: next } : prev
+          );
+        } catch {
+          // Non-fatal; language stays active for this session
+        }
+      }
+    },
+    [appendScopeQuery, workspace]
+  );
+
+  // Auto-launch the 5-step guided tour ONCE on first real owner login
+  // (after forced password change, never during Superadmin impersonation or when suspended)
+  useEffect(() => {
+    if (!workspace || tourAutoTriggeredRef.current) return;
+    if (
+      !workspace.mustChangePassword &&
+      !workspace.isImpersonating &&
+      workspace.status !== "inactive" &&
+      !workspace.adminTourCompletedAt
+    ) {
+      tourAutoTriggeredRef.current = true;
+      const timer = window.setTimeout(() => setTourOpen(true), 450);
+      return () => window.clearTimeout(timer);
+    }
+  }, [workspace]);
+
+  const startTour = useCallback(() => {
+    tourAutoTriggeredRef.current = true;
+    setTourOpen(true);
+  }, []);
+
+  const completeTour = useCallback(async () => {
+    setTourOpen(false);
+    if (!workspace || workspace.isImpersonating) return;
+    const completedAt = new Date().toISOString();
+    setWorkspace((prev) =>
+      prev ? { ...prev, adminTourCompletedAt: completedAt } : prev
+    );
+    try {
+      await apiRequest(appendScopeQuery("/api/tenant/settings"), {
+        method: "PATCH",
+        body: JSON.stringify({ adminTourCompleted: true }),
+      });
+    } catch {
+      // Non-fatal; tour stays closed for this session
+    }
+  }, [appendScopeQuery, workspace]);
+
+  const t = useCallback(
+    (key: AdminMessageKey, vars?: Record<string, string | number>) =>
+      formatMessage(messages, key, vars),
+    [messages]
+  );
+
   const value = useMemo<TenantAdminContextValue>(
     () => ({
       hydrated,
@@ -428,7 +536,13 @@ export function TenantAdminProvider({ children }: { children: ReactNode }) {
       passwordChangeRequired,
       previewVersion,
       bumpPreview,
+      tourOpen,
+      startTour,
+      completeTour,
       liveSiteUrl,
+      locale,
+      setLocale,
+      t,
       sessionMessage,
       toast,
       dismissToast,
@@ -454,7 +568,13 @@ export function TenantAdminProvider({ children }: { children: ReactNode }) {
       passwordChangeRequired,
       previewVersion,
       bumpPreview,
+      tourOpen,
+      startTour,
+      completeTour,
       liveSiteUrl,
+      locale,
+      setLocale,
+      t,
       sessionMessage,
       toast,
       dismissToast,

@@ -3,7 +3,15 @@ import { strongPasswordSchema } from "./auth";
 
 export const uuidSchema = z.string().uuid("Invalid identifier.");
 
-export const businessTypeSchema = z.enum(["bakery", "gym", "salon"]);
+/**
+ * Open-ended business type slug — actual existence & active status are
+ * validated directly against the `business_types` table in Postgres.
+ */
+export const businessTypeSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z][a-z0-9_-]{1,39}$/, "Invalid business type key.");
 export const planTierSchema = z.enum(["normal", "pro", "super"]);
 export const tenantStatusSchema = z.enum(["trial", "active", "inactive"]);
 export const paymentModeSchema = z.enum([

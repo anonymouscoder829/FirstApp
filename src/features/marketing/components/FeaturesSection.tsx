@@ -1,5 +1,6 @@
 import { marketingFeatures } from "../data/landing-content";
 import type { FeatureItem } from "@/types/marketing";
+import { AdminPlayground } from "./AdminPlayground";
 
 function FeatureIcon({ icon }: { icon: FeatureItem["icon"] }) {
   const cls = "h-[18px] w-[18px] text-[#374151]";
@@ -83,129 +84,8 @@ export function FeaturesSection() {
           ))}
         </div>
 
-        {/* Light, product-authentic Admin Panel Spotlight */}
-        <div className="mt-16 grid grid-cols-1 items-center gap-10 rounded-2xl border border-[#e6e8ec] bg-[#fafafa] p-7 sm:p-10 lg:grid-cols-[0.9fr_1.1fr] lg:gap-14">
-          <div>
-            <p className="mb-2 text-[13px] font-medium text-[#6b7280]">
-              Tenant admin panel
-            </p>
-            <h3 className="mb-3 text-[clamp(1.4rem,2.4vw,1.75rem)] font-semibold leading-[1.2] tracking-[-0.025em] text-[#111827]">
-              Update your site yourself in under a minute
-            </h3>
-            <p className="mb-6 text-[14.5px] leading-[1.65] text-[#525866]">
-              Every client receives a private dashboard at{" "}
-              <span className="font-mono text-[13px] text-[#111827]">
-                yourname.elite.com/admin
-              </span>
-              . Turn sections on or off, update daily specials, check enquiries
-              and share your site QR code right from your phone.
-            </p>
-            <ul className="flex flex-col gap-2 text-[13.5px] text-[#374151]">
-              {[
-                "Show, hide or reorder page sections",
-                "Post today's specials & weekly offers",
-                "Manage photos & YouTube videos",
-                "Built-in QR code for your counter",
-              ].map((item) => (
-                <li key={item} className="flex items-center gap-2.5">
-                  <svg
-                    className="h-4 w-4 shrink-0 text-[#111827]"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M20 6 9 17l-5-5" />
-                  </svg>
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Crisp light mockup mirroring the real admin console language */}
-          <div
-            className="overflow-hidden rounded-xl border border-[#e2e5ec] bg-white shadow-[0_12px_36px_-18px_rgba(17,24,39,0.14)]"
-            aria-label="Illustration of the tenant admin panel"
-          >
-            <div className="flex items-center justify-between border-b border-[#eceef2] bg-[#fafbfc] px-4 py-3">
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-[12px] font-medium text-[#111827]">
-                  hk.elite.com/admin
-                </span>
-              </div>
-              <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[#067647]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#12b76a]" />
-                Live
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 divide-y divide-[#f1f3f5] sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-              <div className="p-4">
-                <p className="text-[11.5px] text-[#6b7280]">
-                  Today&apos;s specials
-                </p>
-                <p className="mt-1 text-[13.5px] font-medium text-[#111827]">
-                  Cardamom buns &amp; plum cake
-                </p>
-                <p className="mt-1 text-[11.5px] text-[#6b7280]">
-                  Updated this morning
-                </p>
-              </div>
-              <div className="p-4">
-                <p className="text-[11.5px] text-[#6b7280]">Enquiry inbox</p>
-                <p className="mt-1 text-[13.5px] font-medium text-[#111827]">
-                  Custom cake &amp; call requests
-                </p>
-                <p className="mt-1 text-[11.5px] text-[#6b7280]">
-                  Saved with phone &amp; time
-                </p>
-              </div>
-            </div>
-
-            <div className="border-t border-[#eceef2] px-4 py-3.5">
-              <p className="mb-2.5 text-[11.5px] font-medium text-[#6b7280]">
-                Homepage sections
-              </p>
-              <div className="divide-y divide-[#f3f4f6] text-[12.5px]">
-                {[
-                  { name: "Hero slideshow", on: true },
-                  { name: "Menu / Services", on: true },
-                  { name: "Gallery & videos", on: true },
-                  { name: "Announcement bar", on: false },
-                ].map((section) => (
-                  <div
-                    key={section.name}
-                    className="flex items-center justify-between py-2"
-                  >
-                    <span
-                      className={
-                        section.on
-                          ? "font-medium text-[#111827]"
-                          : "text-[#868c98]"
-                      }
-                    >
-                      {section.name}
-                    </span>
-                    <span
-                      className={
-                        section.on
-                          ? "inline-flex h-[18px] w-[32px] items-center justify-end rounded-full bg-[#111827] p-[2px]"
-                          : "inline-flex h-[18px] w-[32px] items-center justify-start rounded-full bg-[#d4d4d8] p-[2px]"
-                      }
-                      aria-hidden="true"
-                    >
-                      <span className="h-[14px] w-[14px] rounded-full bg-white" />
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
+        {/* Interactive Split-Screen Admin Panel Playground */}
+        <AdminPlayground />
       </div>
     </section>
   );

@@ -192,7 +192,10 @@ export function mapSlideRow(
 
 export function mapCatalogueItemRow(row: Record<string, unknown>): TenantCatalogueItem {
   const attrs = (row.attributes ?? {}) as Record<string, unknown>;
-  const dietary = attrs.dietaryTag;
+  const stringAttrs: Record<string, string> = {};
+  for (const [k, v] of Object.entries(attrs)) {
+    if (typeof v === "string" && v.trim()) stringAttrs[k] = v;
+  }
   return {
     id: String(row.id),
     name: String(row.name ?? ""),
@@ -202,13 +205,11 @@ export function mapCatalogueItemRow(row: Record<string, unknown>): TenantCatalog
     badge: row.badge ? String(row.badge) : undefined,
     imageUrl: row.image_url ? String(row.image_url) : null,
     available: Boolean(row.available),
-    weight: typeof attrs.weight === "string" ? attrs.weight : undefined,
-    dietaryTag:
-      dietary === "Veg" || dietary === "Eggless" || dietary === "Contains egg"
-        ? dietary
-        : undefined,
-    cycle: typeof attrs.cycle === "string" ? attrs.cycle : undefined,
-    duration: typeof attrs.duration === "string" ? attrs.duration : undefined,
+    attributes: stringAttrs,
+    weight: stringAttrs.weight,
+    dietaryTag: stringAttrs.dietaryTag,
+    cycle: stringAttrs.cycle,
+    duration: stringAttrs.duration,
   };
 }
 

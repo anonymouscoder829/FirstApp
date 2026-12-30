@@ -2,8 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { cn } from "@/lib/cn";
-import { categoryLabels, getTemplate } from "@/templates";
-import type { BusinessCategory } from "@/types/template";
+import { BUSINESS_TYPES, getBusinessTypeLabel, isRegisteredBusinessType } from "@/config/business-types";
+import { getTemplate } from "@/templates";
 import { useSuperadmin } from "../context/SuperadminContext";
 import { formatRelativeTime, formatShortDate } from "../lib/format";
 import type { DemoLead, LeadStatus } from "../types";
@@ -26,7 +26,7 @@ const STATUS_FILTERS: Array<{ id: "all" | LeadStatus; label: string }> = [
 function formatThemeLabel(raw: string | null): string | null {
   if (!raw || !raw.includes("/")) return null;
   const [cat, slug] = raw.split("/");
-  if ((cat === "bakery" || cat === "gym" || cat === "salon") && slug) {
+  if (isRegisteredBusinessType(cat) && slug) {
     return getTemplate(cat, slug)?.name ?? slug;
   }
   return slug || raw;
@@ -190,9 +190,11 @@ export function LeadsTab({ onConvertLead, onInspectTenant }: LeadsTabProps) {
               className="h-8 rounded-md border border-[#e5e7eb] bg-white px-2.5 text-[12px] font-medium text-[#374151] outline-none focus:border-[#111827]"
             >
               <option value="all">All types</option>
-              <option value="bakery">Bakery</option>
-              <option value="gym">Gym</option>
-              <option value="salon">Salon</option>
+              {BUSINESS_TYPES.map((bt) => (
+                <option key={bt.key} value={bt.key}>
+                  {bt.name}
+                </option>
+              ))}
               <option value="other">Other</option>
             </select>
           </div>
@@ -237,13 +239,7 @@ export function LeadsTab({ onConvertLead, onInspectTenant }: LeadsTabProps) {
                 {filtered.map((lead) => {
                   const overdue = isFollowUpOverdue(lead);
                   const themeName = formatThemeLabel(lead.selectedThemeKey);
-                  const btLabel =
-                    lead.businessTypeKey === "bakery" ||
-                    lead.businessTypeKey === "gym" ||
-                    lead.businessTypeKey === "salon"
-                      ? categoryLabels[lead.businessTypeKey as BusinessCategory]
-                      : lead.businessTypeKey.charAt(0).toUpperCase() +
-                        lead.businessTypeKey.slice(1);
+                  const btLabel = getBusinessTypeLabel(lead.businessTypeKey);
 
                   return (
                     <tr

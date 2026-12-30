@@ -5,11 +5,15 @@ import Link from "next/link";
 import { siteConfig } from "@/config/site";
 import { getTemplate, templatesByCategory } from "@/templates";
 import { useTenantAdmin } from "../context/TenantAdminContext";
+import { getLocaleOption } from "../i18n";
 import { buildAdminThemeVars } from "../lib/admin-theme";
+import { LanguageSwitcher } from "./LanguageSwitcher";
 import { inputCls, labelCls } from "./ui";
 
 export function TenantAdminLogin() {
-  const { branding, brandingError, sessionMessage, login } = useTenantAdmin();
+  const { branding, brandingError, sessionMessage, login, locale, t } =
+    useTenantAdmin();
+  const localeFontStack = getLocaleOption(locale).fontStack;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -41,13 +45,25 @@ export function TenantAdminLogin() {
 
   return (
     <div
-      style={activeTemplate ? buildAdminThemeVars(activeTemplate) : undefined}
+      lang={locale}
+      style={
+        activeTemplate
+          ? buildAdminThemeVars(activeTemplate, localeFontStack)
+          : localeFontStack
+            ? { fontFamily: localeFontStack }
+            : undefined
+      }
       className={
         activeTemplate
-          ? "flex min-h-screen flex-col items-center justify-center bg-[var(--adm-bg)] px-4 py-10 text-[var(--adm-text)] [font-family:var(--adm-body-font)]"
-          : "flex min-h-screen flex-col items-center justify-center bg-[#f6f7f9] px-4 py-10 text-[#111827]"
+          ? "relative flex min-h-screen flex-col items-center justify-center bg-[var(--adm-bg)] px-4 py-10 text-[var(--adm-text)] [font-family:var(--adm-body-font)]"
+          : "relative flex min-h-screen flex-col items-center justify-center bg-[#f6f7f9] px-4 py-10 text-[#111827]"
       }
     >
+      {/* Pre-login compact language switcher */}
+      <div className="fixed right-4 top-4 z-20 sm:right-6 sm:top-5">
+        <LanguageSwitcher variant="compact" />
+      </div>
+
       <div className="w-full max-w-[410px]">
         {/* Brand identity */}
         <div className="mb-6 flex flex-col items-center text-center">
@@ -84,7 +100,7 @@ export function TenantAdminLogin() {
                 : "mt-1 text-[13.5px] text-[#6b7280]"
             }
           >
-            Sign in to manage your website &amp; customer requests
+            {t("loginSubtitle")}
           </p>
         </div>
 
@@ -124,7 +140,7 @@ export function TenantAdminLogin() {
                     : "text-[12.5px] font-medium text-[#374151]"
                 }
               >
-                Email address
+                {t("emailLabel")}
               </label>
               <input
                 id="ta-email"
@@ -155,7 +171,7 @@ export function TenantAdminLogin() {
                       : "text-[12.5px] font-medium text-[#374151]"
                   }
                 >
-                  Password
+                  {t("passwordLabel")}
                 </label>
                 <button
                   type="button"
@@ -166,7 +182,7 @@ export function TenantAdminLogin() {
                       : "cursor-pointer text-[12px] font-medium text-[#6b7280] hover:text-[#111827]"
                   }
                 >
-                  {showPassword ? "Hide" : "Show"}
+                  {showPassword ? t("hidePassword") : t("showPassword")}
                 </button>
               </div>
               <input
@@ -210,7 +226,7 @@ export function TenantAdminLogin() {
                   : "mt-1 inline-flex h-10 w-full cursor-pointer items-center justify-center rounded-md bg-[#111827] text-[14px] font-medium text-white hover:bg-[#1f2937] disabled:opacity-60"
               }
             >
-              {submitting ? "Signing in…" : "Sign in"}
+              {submitting ? t("signingIn") : t("signIn")}
             </button>
           </form>
         </div>
@@ -224,11 +240,11 @@ export function TenantAdminLogin() {
         >
           {branding ? (
             <Link href="/" className="hover:underline">
-              ← Back to {displayName}
+              ← {t("backToBusiness", { name: displayName })}
             </Link>
           ) : (
             <Link href="/" className="hover:underline">
-              ← Back to {siteConfig.name}
+              ← {t("backToBusiness", { name: siteConfig.name })}
             </Link>
           )}
         </p>

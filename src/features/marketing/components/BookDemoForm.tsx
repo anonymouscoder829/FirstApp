@@ -1,15 +1,9 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { BUSINESS_TYPES, getBusinessTypeManifest } from "@/config/business-types";
 import { ApiClientError, apiRequest } from "@/lib/api/client";
-import type { BusinessCategory } from "@/types/template";
 import { useDemoSelection } from "./DemoSelectionContext";
-
-const categoryToLabel: Record<BusinessCategory, string> = {
-  bakery: "Bakery",
-  gym: "Gym",
-  salon: "Salon",
-};
 
 export function BookDemoForm() {
   const ctx = useDemoSelection();
@@ -23,17 +17,17 @@ export function BookDemoForm() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [businessName, setBusinessName] = useState("");
-  const [businessType, setBusinessType] = useState("Bakery");
+  const [businessType, setBusinessType] = useState(BUSINESS_TYPES[0].key);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => {
     if (bookedTheme) {
-      setBusinessType(categoryToLabel[bookedTheme.template.category]);
+      setBusinessType(getBusinessTypeManifest(bookedTheme.template.category).key);
       setSubmitted(false);
     } else if (preferredBusinessType) {
-      setBusinessType(categoryToLabel[preferredBusinessType]);
+      setBusinessType(getBusinessTypeManifest(preferredBusinessType).key);
     }
   }, [bookedTheme, preferredBusinessType]);
 
@@ -50,7 +44,7 @@ export function BookDemoForm() {
           name: name.trim(),
           phone: phone.trim(),
           businessName: businessName.trim(),
-          businessTypeKey: businessType.toLowerCase(),
+          businessTypeKey: businessType,
           selectedThemeKey: bookedTheme
             ? `${bookedTheme.template.category}/${bookedTheme.template.slug}`
             : null,
@@ -262,10 +256,12 @@ export function BookDemoForm() {
             onChange={(e) => setBusinessType(e.target.value)}
             className="h-9.5 w-full rounded-md border border-[#d1d5db] bg-white px-3 text-[13.5px] text-[#111827] outline-none transition-colors focus:border-[#111827] focus:ring-2 focus:ring-[#111827]/10"
           >
-            <option value="Bakery">Bakery</option>
-            <option value="Gym">Gym</option>
-            <option value="Salon">Salon</option>
-            <option value="Other">Other</option>
+            {BUSINESS_TYPES.map((bt) => (
+              <option key={bt.key} value={bt.key}>
+                {bt.name}
+              </option>
+            ))}
+            <option value="other">Other</option>
           </select>
         </div>
       </div>

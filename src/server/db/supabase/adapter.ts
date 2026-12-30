@@ -89,7 +89,7 @@ const MEDIA_BUCKET = "tenant-media";
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
 
 const TENANT_SELECT =
-  "id, subdomain, custom_domain, custom_domain_status, business_name, owner_name, owner_email, owner_phone, business_type_id, theme_id, plan_tier, status, is_demo, trial_ends_on, subscription_ends_on, flagged_content, internal_notes, storage_used_bytes, storage_limit_mb, announcement_text, announcement_enabled, slideshow_interval_sec, logo_text, primary_logo_url, header_logo_url, favicon_url, google_place_id, google_connected, seo, metadata, created_at, updated_at, business_types(key, name, primary_cta, labels), themes(slug, name, layout, typography, colors, radius)";
+  "id, subdomain, custom_domain, custom_domain_status, business_name, owner_name, owner_email, owner_phone, business_type_id, theme_id, plan_tier, status, admin_locale, admin_tour_completed_at, is_demo, trial_ends_on, subscription_ends_on, flagged_content, internal_notes, storage_used_bytes, storage_limit_mb, announcement_text, announcement_enabled, slideshow_interval_sec, logo_text, primary_logo_url, header_logo_url, favicon_url, google_place_id, google_connected, seo, metadata, created_at, updated_at, business_types(key, name, primary_cta, labels), themes(slug, name, layout, typography, colors, radius)";
 
 function slugifyCategory(name: string): string {
   return name
@@ -2036,6 +2036,10 @@ export class SupabaseBackendAdapter implements BackendAdapter {
       googleConnected: Boolean(tenant.google_connected),
       seoDescription: typeof seoObj.description === "string" ? seoObj.description : "",
       primaryBranchId: primaryBranch?.id ?? null,
+      adminLocale: String(tenant.admin_locale ?? "en") as "en" | "ta" | "hi" | "kn" | "ml" | "te",
+      adminTourCompletedAt: tenant.admin_tour_completed_at
+        ? String(tenant.admin_tour_completed_at)
+        : null,
       contact: {
         address: primaryBranch?.address ?? "",
         primaryPhone: primaryBranch?.phone ?? String(tenant.owner_phone ?? ""),

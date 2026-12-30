@@ -30,6 +30,12 @@ export const PATCH = withApiHandler(async (request: Request) => {
 
   const patch: Record<string, unknown> = {};
   if (body.businessName !== undefined) patch.business_name = body.businessName;
+  if (body.adminLocale !== undefined) patch.admin_locale = body.adminLocale;
+  if (body.adminTourCompleted !== undefined) {
+    patch.admin_tour_completed_at = body.adminTourCompleted
+      ? new Date().toISOString()
+      : null;
+  }
   if (body.announcement !== undefined) patch.announcement_text = body.announcement;
   if (body.announcementEnabled !== undefined) {
     patch.announcement_enabled = body.announcementEnabled;

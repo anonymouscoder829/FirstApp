@@ -305,6 +305,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel = "Delete",
+  cancelLabel = "Cancel",
   tone = "danger",
   busy = false,
   onConfirm,
@@ -314,6 +315,7 @@ export function ConfirmDialog({
   title: string;
   description: string;
   confirmLabel?: string;
+  cancelLabel?: string;
   tone?: "danger" | "primary";
   busy?: boolean;
   onConfirm: () => void;
@@ -361,7 +363,7 @@ export function ConfirmDialog({
             disabled={busy}
             onClick={onCancel}
           >
-            Cancel
+            {cancelLabel}
           </AdminButton>
           <AdminButton
             type="button"
@@ -383,12 +385,18 @@ export function UnsavedBar({
   dirty,
   saving,
   label = "You have unsaved changes",
+  discardLabel = "Discard",
+  saveLabel = "Save changes",
+  savingLabel = "Saving…",
   onDiscard,
   onSave,
 }: {
   dirty: boolean;
   saving?: boolean;
   label?: string;
+  discardLabel?: string;
+  saveLabel?: string;
+  savingLabel?: string;
   onDiscard: () => void;
   onSave: () => void;
 }) {
@@ -407,7 +415,7 @@ export function UnsavedBar({
           disabled={saving}
           onClick={onDiscard}
         >
-          Discard
+          {discardLabel}
         </AdminButton>
         <AdminButton
           type="button"
@@ -415,7 +423,7 @@ export function UnsavedBar({
           disabled={saving}
           onClick={onSave}
         >
-          {saving ? "Saving…" : "Save changes"}
+          {saving ? savingLabel : saveLabel}
         </AdminButton>
       </div>
     </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { getBusinessTypeManifest } from "@/config/business-types";
 import { useTenantAdmin } from "../context/TenantAdminContext";
 import { businessLabels } from "../lib/labels";
 import type { TenantScheduleRow } from "../types";
@@ -194,11 +195,7 @@ export function ScheduleTab() {
               id="sch-day"
               required
               maxLength={80}
-              placeholder={
-                workspace.businessType === "gym"
-                  ? "e.g. Mon · Wed · Fri"
-                  : "e.g. Sunday"
-              }
+              placeholder={getBusinessTypeManifest(workspace.businessType).schedulePlaceholder}
               value={dayOrLabel}
               onChange={(e) => setDayOrLabel(e.target.value)}
               className={`${inputCls} mt-1`}

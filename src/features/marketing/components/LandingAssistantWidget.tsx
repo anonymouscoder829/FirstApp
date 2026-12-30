@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
+import { BUSINESS_TYPES } from "@/config/business-types";
 import { ApiClientError, apiRequest } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { readStorageJson, writeStorageJson } from "@/lib/storage";
@@ -12,7 +13,7 @@ import { useDemoSelection } from "./DemoSelectionContext";
 
 const VISITOR_STORAGE_KEY = "elite_assistant_visitor_v1";
 
-type BusinessTypeOption = "bakery" | "gym" | "salon" | "other";
+type BusinessTypeOption = string;
 
 interface ChatMessage {
   id: string;
@@ -26,11 +27,8 @@ interface ChatMessage {
 }
 
 const INITIAL_SUGGESTIONS = [
-  "Show bakery themes",
-  "Show gym themes",
-  "Show salon themes",
+  ...BUSINESS_TYPES.slice(0, 4).map((bt) => `Show ${bt.shortLabel.toLowerCase()} themes`),
   "How does pricing work?",
-  "Can I update my site myself?",
   "Book a demo",
 ];
 
@@ -38,7 +36,7 @@ function createWelcomeMessage(): ChatMessage {
   return {
     id: "welcome",
     sender: "assistant",
-    text: "Hi! Ask anything about our Bakery, Gym or Salon websites — or tap a quick topic below to preview live themes and pricing details.",
+    text: `Hi! Ask anything about our ${BUSINESS_TYPES.map((b) => b.shortLabel).join(", ")} websites — or tap a quick topic below to preview live themes and pricing details.`,
     suggestions: INITIAL_SUGGESTIONS,
   };
 }
@@ -576,9 +574,11 @@ export function LandingAssistantWidget() {
                       }
                       className="h-9 rounded-md border border-[#d1d5db] bg-white px-2.5 text-[13px] text-[#111827] outline-none focus:border-[#111827]"
                     >
-                      <option value="bakery">Bakery</option>
-                      <option value="gym">Gym</option>
-                      <option value="salon">Salon</option>
+                      {BUSINESS_TYPES.map((bt) => (
+                        <option key={bt.key} value={bt.key}>
+                          {bt.name}
+                        </option>
+                      ))}
                       <option value="other">Other</option>
                     </select>
                   </div>

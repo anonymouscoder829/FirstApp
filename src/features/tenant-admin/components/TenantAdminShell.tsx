@@ -3,12 +3,16 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
+import { getBusinessTypeManifest } from "@/config/business-types";
 import { getDisplayTenantDomain } from "@/lib/tenant/url";
 import { useTenantAdmin } from "../context/TenantAdminContext";
+import { getLocaleOption } from "../i18n";
 import { buildAdminThemeVars } from "../lib/admin-theme";
 import { businessLabels } from "../lib/labels";
 import type { TenantAdminTab } from "../types";
 import { ForcePasswordModal } from "./ForcePasswordModal";
+import { GuidedTour, type GuidedTourStep } from "./GuidedTour";
+import { LanguageSwitcher } from "./LanguageSwitcher";
 import { StatusPill, SubTabs } from "./ui";
 
 type HubId = "home" | "inbox" | "daily" | "catalog" | "builder" | "settings";
@@ -92,13 +96,19 @@ export function TenantAdminShell({
     liveSiteUrl,
     previewVersion,
     bumpPreview,
+    tourOpen,
+    startTour,
+    completeTour,
     canManageSection,
     hasFeature,
     logout,
     refreshWorkspace,
     toast,
     dismissToast,
+    locale,
+    t,
   } = useTenantAdmin();
+  const localeFontStack = getLocaleOption(locale).fontStack;
 
   const [moreOpen, setMoreOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -180,30 +190,30 @@ export function TenantAdminShell({
     ];
 
     const builderItems: HubItemDef[] = [
-      ...(allowSlideshow ? [{ id: "slideshow" as const, label: "Slideshow" }] : []),
-      ...(allowGallery ? [{ id: "gallery" as const, label: "Photos & Videos" }] : []),
-      { id: "sections", label: "Page Layout" },
-      ...(allowAbout ? [{ id: "about" as const, label: "About & FAQ" }] : []),
+      ...(allowSlideshow ? [{ id: "slideshow" as const, label: t("subSlideshow") }] : []),
+      ...(allowGallery ? [{ id: "gallery" as const, label: t("subGallery") }] : []),
+      { id: "sections", label: t("subPageLayout") },
+      ...(allowAbout ? [{ id: "about" as const, label: t("subAboutFaq") }] : []),
     ];
 
     const settingsItems: HubItemDef[] = [
-      ...(allowContact ? [{ id: "contact" as const, label: "Contact & Hours" }] : []),
-      { id: "logo", label: "Brand & Password" },
-      ...(allowReviews ? [{ id: "reviews" as const, label: "Reviews" }] : []),
-      { id: "billing", label: "Plan & Billing" },
+      ...(allowContact ? [{ id: "contact" as const, label: t("subContactHours") }] : []),
+      { id: "logo", label: t("subBrandPassword") },
+      ...(allowReviews ? [{ id: "reviews" as const, label: t("subReviews") }] : []),
+      { id: "billing", label: t("subPlanBilling") },
     ];
 
     return [
       {
         id: "home",
-        label: "Home",
-        items: [{ id: "dashboard", label: "Overview" }],
+        label: t("navHome"),
+        items: [{ id: "dashboard", label: t("subOverview") }],
       },
       ...(allowRequests
         ? [
             {
               id: "inbox" as const,
-              label: "Inbox",
+              label: t("navInbox"),
               badge: newRequestsCount > 0 ? newRequestsCount : undefined,
               items: [{ id: "requests" as const, label: labels.requestsNav }],
             },
@@ -213,8 +223,8 @@ export function TenantAdminShell({
         ? [
             {
               id: "daily" as const,
-              label: labels.highlightsNav,
-              items: [{ id: "highlights" as const, label: labels.highlightsNav }],
+              label: locale === "en" ? labels.highlightsNav : t("navDaily"),
+              items: [{ id: "highlights" as const, label: locale === "en" ? labels.highlightsNav : t("navDaily") }],
             },
           ]
         : []),
@@ -223,23 +233,21 @@ export function TenantAdminShell({
             {
               id: "catalog" as const,
               label:
-                workspace.businessType === "gym"
-                  ? "Plans & Team"
-                  : workspace.businessType === "salon"
-                    ? "Services & Team"
-                    : "Menu & Team",
+                locale === "en"
+                  ? getBusinessTypeManifest(workspace.businessType).hubLabel
+                  : t("navCatalog"),
               items: catalogItems,
             },
           ]
         : []),
       {
         id: "builder",
-        label: "Website",
+        label: t("navWebsite"),
         items: builderItems,
       },
       {
         id: "settings",
-        label: "Settings",
+        label: t("navSettings"),
         items: settingsItems,
       },
     ];
@@ -255,6 +263,8 @@ export function TenantAdminShell({
     allowAbout,
     allowContact,
     allowReviews,
+    locale,
+    t,
   ]);
 
   // Determine which hub owns the active tab
@@ -263,6 +273,56 @@ export function TenantAdminShell({
       hubs.find((h) => h.items.some((i) => i.id === activeTab)) ?? hubs[0] ?? null
     );
   }, [hubs, activeTab]);
+
+  // Dynamic Layer A / Layer B safe 5-step first-login tour
+  const tourSteps = useMemo<GuidedTourStep[]>(() => {
+    const hasDaily = allowHighlights;
+    const hasCatalog = allowCatalogue || allowSchedule || allowTeam;
+    const list: GuidedTourStep[] = [
+      {
+        id: "overview",
+        targets: ["dashboard-overview", "hub-home"],
+        titleKey: "tourStep1Title",
+        descKey: "tourStep1Desc",
+        preferredSide: "bottom",
+      },
+    ];
+    if (allowRequests) {
+      list.push({
+        id: "inbox",
+        targets: ["hub-inbox"],
+        titleKey: "tourStep2Title",
+        descKey: "tourStep2Desc",
+        preferredSide: "right",
+      });
+    }
+    if (hasDaily || hasCatalog) {
+      list.push({
+        id: "catalog",
+        targets: hasDaily ? ["hub-daily", "hub-catalog"] : ["hub-catalog", "hub-daily"],
+        titleKey: "tourStep3Title",
+        descKey: "tourStep3Desc",
+        preferredSide: "right",
+      });
+    }
+    list.push(
+      {
+        id: "builder",
+        targets: ["hub-builder", "hub-settings"],
+        titleKey: "tourStep4Title",
+        descKey: "tourStep4Desc",
+        preferredSide: "right",
+      },
+      {
+        id: "preview-language",
+        targets: ["preview-toggle", "language-switcher", "hub-settings"],
+        titleKey: "tourStep5Title",
+        descKey: "tourStep5Desc",
+        preferredSide: "bottom",
+      }
+    );
+    return list;
+  }, [allowRequests, allowHighlights, allowCatalogue, allowSchedule, allowTeam]);
 
   // Keyboard Escape closes menus / preview pane
   useEffect(() => {
@@ -281,7 +341,7 @@ export function TenantAdminShell({
   const domainLabel = getDisplayTenantDomain(workspace.subdomain);
   const logoSrc = workspace.headerLogoUrl ?? workspace.primaryLogoUrl ?? null;
   const activeItemLabel =
-    activeHub?.items.find((i) => i.id === activeTab)?.label ?? "Overview";
+    activeHub?.items.find((i) => i.id === activeTab)?.label ?? t("subOverview");
 
   const previewSrc =
     liveSiteUrl !== "#"
@@ -296,10 +356,10 @@ export function TenantAdminShell({
         : "ok";
   const statusLabel =
     workspace.status === "inactive"
-      ? "Suspended"
+      ? t("statusSuspended")
       : workspace.status === "trial"
-        ? "Trial"
-        : "Live";
+        ? t("statusTrial")
+        : t("statusLive");
 
   function handleSelect(tab: TenantAdminTab) {
     onSelectTab(tab);
@@ -312,7 +372,8 @@ export function TenantAdminShell({
 
   return (
     <div
-      style={buildAdminThemeVars(template)}
+      lang={locale}
+      style={buildAdminThemeVars(template, localeFontStack)}
       className="flex min-h-screen flex-col bg-[var(--adm-bg)] text-[var(--adm-text)] [font-family:var(--adm-body-font)]"
     >
       {/* Audited Superadmin support-impersonation notice */}
@@ -380,9 +441,10 @@ export function TenantAdminShell({
                 <button
                   key={hub.id}
                   type="button"
+                  data-tour={`hub-${hub.id}`}
                   onClick={() => handleSelect(hub.items[0].id)}
                   className={cn(
-                    "relative flex h-9 cursor-pointer items-center justify-between gap-2 rounded-[var(--adm-radius-sm)] px-3 text-left text-[13px] transition-colors",
+                    "relative flex min-h-9 cursor-pointer items-center justify-between gap-2 rounded-[var(--adm-radius-sm)] px-3 py-1.5 text-left text-[13px] leading-snug transition-colors",
                     isActive
                       ? "bg-[var(--adm-accent-soft)] font-semibold text-[var(--adm-accent-ink)]"
                       : "font-medium text-[var(--adm-muted)] hover:bg-[var(--adm-surface-hover)] hover:text-[var(--adm-text)]"
@@ -417,7 +479,7 @@ export function TenantAdminShell({
             >
               <div className="min-w-0">
                 <p className="text-[11px] font-medium text-[var(--adm-muted)]">
-                  Current plan
+                  {t("currentPlan")}
                 </p>
                 <p className="truncate text-[12.5px] font-semibold capitalize text-[var(--adm-text)]">
                   {workspace.planTier} Plan
@@ -472,10 +534,13 @@ export function TenantAdminShell({
               </div>
             </div>
 
-            {/* Right: Live Preview toggle + Open Site + Account Menu */}
+            {/* Right: Language Switcher + Live Preview toggle + Open Site + Account Menu */}
             <div className="flex shrink-0 items-center gap-2">
+              <LanguageSwitcher variant="compact" />
+
               <button
                 type="button"
+                data-tour="preview-toggle"
                 onClick={() => setPreviewOpen((v) => !v)}
                 className={cn(
                   "hidden h-8 cursor-pointer items-center gap-1.5 rounded-[var(--adm-radius-sm)] border px-2.5 text-[12.5px] font-medium transition-colors lg:inline-flex",
@@ -489,7 +554,7 @@ export function TenantAdminShell({
                   <path d="M8 21h8" />
                   <path d="M12 17v4" />
                 </svg>
-                <span>{previewOpen ? "Hide preview" : "Live preview"}</span>
+                <span>{previewOpen ? t("hidePreview") : t("livePreview")}</span>
               </button>
 
               <a
@@ -498,7 +563,7 @@ export function TenantAdminShell({
                 rel="noopener noreferrer"
                 className="inline-flex h-8 items-center gap-1 rounded-[var(--adm-radius-sm)] border border-[var(--adm-border)] bg-[var(--adm-surface)] px-2.5 text-[12.5px] font-medium text-[var(--adm-text)] hover:bg-[var(--adm-surface-hover)]"
               >
-                <span>View site</span>
+                <span>{t("viewSite")}</span>
                 <span aria-hidden="true">↗</span>
               </a>
 
@@ -534,7 +599,7 @@ export function TenantAdminShell({
                         onClick={() => handleSelect("logo")}
                         className="mt-1 flex w-full cursor-pointer items-center rounded-[var(--adm-radius-sm)] px-3 py-2 text-left text-[12.5px] font-medium text-[var(--adm-text)] hover:bg-[var(--adm-surface-hover)]"
                       >
-                        Brand &amp; Password
+                        {t("subBrandPassword")}
                       </button>
                       <button
                         type="button"
@@ -544,7 +609,18 @@ export function TenantAdminShell({
                         }}
                         className="flex w-full cursor-pointer items-center rounded-[var(--adm-radius-sm)] px-3 py-2 text-left text-[12.5px] font-medium text-[var(--adm-text)] hover:bg-[var(--adm-surface-hover)]"
                       >
-                        Sync live data
+                        {t("syncLiveData")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAccountOpen(false);
+                          onSelectTab("dashboard");
+                          startTour();
+                        }}
+                        className="flex w-full cursor-pointer items-center rounded-[var(--adm-radius-sm)] px-3 py-2 text-left text-[12.5px] font-medium text-[var(--adm-text)] hover:bg-[var(--adm-surface-hover)]"
+                      >
+                        {t("tourReplayLabel")}
                       </button>
                       <div className="my-1 border-t border-[var(--adm-border)]" />
                       <button
@@ -555,7 +631,7 @@ export function TenantAdminShell({
                         }}
                         className="flex w-full cursor-pointer items-center rounded-[var(--adm-radius-sm)] px-3 py-2 text-left text-[12.5px] font-medium text-[var(--adm-danger-text)] hover:bg-[var(--adm-danger-bg)]"
                       >
-                        Sign out
+                        {t("signOut")}
                       </button>
                     </div>
                   </>
@@ -595,7 +671,7 @@ export function TenantAdminShell({
                             : "text-[var(--adm-muted)]"
                         )}
                       >
-                        {d}
+                        {d === "mobile" ? t("mobile") : t("desktop")}
                       </button>
                     ))}
                   </div>
@@ -603,10 +679,10 @@ export function TenantAdminShell({
                     <button
                       type="button"
                       onClick={bumpPreview}
-                      title="Reload live preview"
+                      title={t("reload")}
                       className="inline-flex h-7 cursor-pointer items-center rounded-[var(--adm-radius-sm)] px-2 text-[11.5px] font-medium text-[var(--adm-muted)] hover:bg-[var(--adm-surface-hover)] hover:text-[var(--adm-text)]"
                     >
-                      Reload
+                      {t("reload")}
                     </button>
                     <button
                       type="button"
@@ -653,6 +729,7 @@ export function TenantAdminShell({
             <button
               key={hub.id}
               type="button"
+              data-tour={`hub-${hub.id}`}
               onClick={() => handleSelect(hub.items[0].id)}
               className={cn(
                 "relative flex flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium",
@@ -681,7 +758,7 @@ export function TenantAdminShell({
             <line x1="4" x2="20" y1="12" y2="12" />
             <line x1="4" x2="20" y1="18" y2="18" />
           </svg>
-          <span>More</span>
+          <span>{t("more")}</span>
         </button>
       </nav>
 
@@ -696,14 +773,14 @@ export function TenantAdminShell({
           <div className="max-h-[82vh] w-full overflow-y-auto rounded-t-2xl border-t border-[var(--adm-border)] bg-[var(--adm-surface)] p-5 shadow-[var(--adm-shadow)]">
             <div className="mb-4 flex items-center justify-between">
               <p className="text-[15px] font-semibold text-[var(--adm-text)]">
-                All sections
+                {t("allSections")}
               </p>
               <button
                 type="button"
                 onClick={() => setMoreOpen(false)}
                 className="cursor-pointer rounded-[var(--adm-radius-sm)] px-2 py-1 text-[13px] font-medium text-[var(--adm-muted)]"
               >
-                Close
+                {t("close")}
               </button>
             </div>
             <div className="flex flex-col gap-4">
@@ -719,7 +796,7 @@ export function TenantAdminShell({
                         type="button"
                         onClick={() => handleSelect(item.id)}
                         className={cn(
-                          "flex h-10 cursor-pointer items-center rounded-[var(--adm-radius-sm)] border px-3 text-left text-[13px] font-medium",
+                          "flex min-h-10 cursor-pointer items-center rounded-[var(--adm-radius-sm)] border px-3 py-1.5 text-left text-[13px] font-medium leading-snug",
                           activeTab === item.id
                             ? "border-[var(--adm-accent-border)] bg-[var(--adm-accent-soft)] text-[var(--adm-accent-ink)]"
                             : "border-[var(--adm-border)] bg-[var(--adm-bg)] text-[var(--adm-text)]"
@@ -732,17 +809,30 @@ export function TenantAdminShell({
                 </div>
               ))}
             </div>
-            <div className="mt-5 flex items-center justify-between border-t border-[var(--adm-border)] pt-4 text-[13px] text-[var(--adm-muted)]">
-              <button
-                type="button"
-                onClick={() => {
-                  setMoreOpen(false);
-                  void refreshWorkspace();
-                }}
-                className="cursor-pointer"
-              >
-                Sync live data
-              </button>
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--adm-border)] pt-4 text-[13px] text-[var(--adm-muted)]">
+              <div className="flex items-center gap-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    void refreshWorkspace();
+                  }}
+                  className="cursor-pointer"
+                >
+                  {t("syncLiveData")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    onSelectTab("dashboard");
+                    startTour();
+                  }}
+                  className="cursor-pointer"
+                >
+                  {t("tourReplayLabel")}
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => {
@@ -751,7 +841,7 @@ export function TenantAdminShell({
                 }}
                 className="cursor-pointer font-semibold text-[var(--adm-danger-text)]"
               >
-                Sign out
+                {t("signOut")}
               </button>
             </div>
           </div>
@@ -760,6 +850,20 @@ export function TenantAdminShell({
 
       {/* Forced password change modal (skipped during Superadmin impersonation) */}
       {workspace.mustChangePassword && !isImpersonating && <ForcePasswordModal />}
+
+      {/* First-login 5-step guided tour (auto-triggers only after password change & never when impersonating) */}
+      {!workspace.mustChangePassword && (
+        <GuidedTour
+          open={tourOpen}
+          steps={tourSteps}
+          onFinish={() => void completeTour()}
+          onBeforeStep={(_step, index) => {
+            if (index === 0 && activeTab !== "dashboard") {
+              onSelectTab("dashboard");
+            }
+          }}
+        />
+      )}
 
       {/* Calm Toast Notification */}
       {toast && (

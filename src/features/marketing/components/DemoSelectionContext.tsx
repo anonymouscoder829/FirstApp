@@ -18,10 +18,10 @@ import {
   themeShowcaseItems,
 } from "../data/theme-showcase";
 
-const BUSINESS_TYPES: BusinessCategory[] = ["bakery", "gym", "salon"];
+import { isRegisteredBusinessType } from "@/config/business-types";
 
 function isBusinessCategory(value: string | null): value is BusinessCategory {
-  return value !== null && BUSINESS_TYPES.includes(value as BusinessCategory);
+  return isRegisteredBusinessType(value);
 }
 
 interface DemoSelectionContextValue {
