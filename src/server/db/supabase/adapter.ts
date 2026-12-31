@@ -1202,50 +1202,68 @@ export class SupabaseBackendAdapter implements BackendAdapter {
     }
 
     const label = `${updated.business_name} (${updated.subdomain})`;
+    const auditTasks: Array<Promise<AuditLogEntry>> = [];
     if (input.status && input.status !== existing.status) {
-      await this.writeAuditLog({
-        actorId: actor.id,
-        actorName: actor.name,
-        actorRole: actor.role,
-        tenantId,
-        tenantLabel: label,
-        action: `Status changed to ${input.status}`,
-        metadata: {
-          previous: existing.status,
-          next: input.status,
-          note: input.status === "inactive" ? "Site suspended (HTTP 503)." : undefined,
-        },
-      });
+      auditTasks.push(
+        this.writeAuditLog({
+          actorId: actor.id,
+          actorName: actor.name,
+          actorRole: actor.role,
+          tenantId,
+          tenantLabel: label,
+          action: `Status changed to ${input.status}`,
+          metadata: {
+            previous: existing.status,
+            next: input.status,
+            note: input.status === "inactive" ? "Site suspended (HTTP 503)." : undefined,
+          },
+        })
+      );
     }
     if (input.planTier && input.planTier !== existing.plan_tier) {
-      await this.writeAuditLog({
-        actorId: actor.id,
-        actorName: actor.name,
-        actorRole: actor.role,
-        tenantId,
-        tenantLabel: label,
-        action: `Plan updated to ${input.planTier}`,
-        metadata: { previous: existing.plan_tier, next: input.planTier },
-      });
+      auditTasks.push(
+        this.writeAuditLog({
+          actorId: actor.id,
+          actorName: actor.name,
+          actorRole: actor.role,
+          tenantId,
+          tenantLabel: label,
+          action: `Plan updated to ${input.planTier}`,
+          metadata: { previous: existing.plan_tier, next: input.planTier },
+        })
+      );
     }
     if (
       input.flaggedContent !== undefined &&
       input.flaggedContent !== existing.flagged_content
     ) {
-      await this.writeAuditLog({
-        actorId: actor.id,
-        actorName: actor.name,
-        actorRole: actor.role,
-        tenantId,
-        tenantLabel: label,
-        action: input.flaggedContent
-          ? "Content flagged for takedown"
-          : "Content flag cleared",
+      auditTasks.push(
+        this.writeAuditLog({
+          actorId: actor.id,
+          actorName: actor.name,
+          actorRole: actor.role,
+          tenantId,
+          tenantLabel: label,
+          action: input.flaggedContent
+            ? "Content flagged for takedown"
+            : "Content flag cleared",
+        })
+      );
+    }
+
+    // Run audit writes in parallel and return the already-updated row directly
+    // (avoids 8 redundant round-trips to Supabase via getTenantDetail).
+    if (auditTasks.length > 0) {
+      await Promise.allSettled(auditTasks).then((results) => {
+        for (const r of results) {
+          if (r.status === "rejected") {
+            console.error("[AuditLog] Failed to record tenant update:", r.reason);
+          }
+        }
       });
     }
 
-    const detail = await this.getTenantDetail(tenantId);
-    return detail.tenant;
+    return mapTenantRow(updated as Record<string, unknown>);
   }
 
   async deleteTenant(actor: SessionProfile, tenantId: string): Promise<void> {

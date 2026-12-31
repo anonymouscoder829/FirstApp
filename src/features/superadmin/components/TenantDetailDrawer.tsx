@@ -13,7 +13,9 @@ import {
 } from "../lib/format";
 import { PRIMARY_DOMAIN } from "../lib/subdomain";
 import type { PlanTier, TenantRecord, TenantStatus } from "../types";
+import { ConfirmActionModal } from "./ConfirmActionModal";
 import { PlanTierBadge, RoleBadge, TenantStatusBadge } from "./StatusBadge";
+import { UnsavedChangesBar, type PendingChangeItem } from "./UnsavedChangesBar";
 
 type DrawerTab = "overview" | "billing" | "flags" | "support";
 
@@ -56,29 +58,187 @@ export function TenantDetailDrawer({
   const {
     state,
     isSuperuser,
-    updateTenantStatus,
-    updateTenantPlan,
-    updateTenantNotes,
-    toggleTenantFlaggedContent,
-    setTenantFeatureOverride,
+    saveTenantChanges,
     impersonateTenant,
   } = useSuperadmin();
 
   const [tab, setTab] = useState<DrawerTab>("overview");
+  const [statusDraft, setStatusDraft] = useState<TenantStatus>(tenant.status);
+  const [planDraft, setPlanDraft] = useState<PlanTier>(tenant.planTier);
   const [notesDraft, setNotesDraft] = useState(tenant.internalNotes);
+  const [flaggedDraft, setFlaggedDraft] = useState(tenant.flaggedContent);
+  const [overridesDraft, setOverridesDraft] = useState<
+    Record<string, boolean | null>
+  >({});
+  const [saving, setSaving] = useState(false);
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
   const [impersonateReason, setImpersonateReason] = useState("");
 
   useEffect(() => {
+    setStatusDraft(tenant.status);
+    setPlanDraft(tenant.planTier);
     setNotesDraft(tenant.internalNotes);
-  }, [tenant.id, tenant.internalNotes]);
+    setFlaggedDraft(tenant.flaggedContent);
+    setOverridesDraft({});
+  }, [
+    tenant.id,
+    tenant.status,
+    tenant.planTier,
+    tenant.internalNotes,
+    tenant.flaggedContent,
+    tenant.featureOverrides,
+  ]);
+
+  const pendingChanges = useMemo<PendingChangeItem[]>(() => {
+    const items: PendingChangeItem[] = [];
+    if (statusDraft !== tenant.status) {
+      items.push({
+        id: "status",
+        label: "Site status",
+        from: tenant.status,
+        to: statusDraft,
+      });
+    }
+    if (planDraft !== tenant.planTier) {
+      items.push({
+        id: "plan",
+        label: "Plan tier",
+        from: tenant.planTier,
+        to: planDraft,
+      });
+    }
+    if (notesDraft !== tenant.internalNotes) {
+      items.push({
+        id: "notes",
+        label: "Internal notes",
+        from: tenant.internalNotes ? "updated" : "empty",
+        to: notesDraft ? "modified" : "cleared",
+      });
+    }
+    if (flaggedDraft !== tenant.flaggedContent) {
+      items.push({
+        id: "flagged",
+        label: "Content moderation",
+        from: tenant.flaggedContent ? "Flagged" : "Clear",
+        to: flaggedDraft ? "Flagged" : "Clear",
+      });
+    }
+    for (const [fKey, nextVal] of Object.entries(overridesDraft)) {
+      const had = fKey in tenant.featureOverrides;
+      const savedVal: boolean | null = had
+        ? Boolean(tenant.featureOverrides[fKey])
+        : null;
+      if (nextVal !== savedVal) {
+        const fLabel =
+          state.features.find((f) => f.key === fKey)?.label ?? fKey;
+        items.push({
+          id: `ov:${fKey}`,
+          label: fLabel,
+          from: savedVal === null ? "Default" : savedVal ? "On" : "Off",
+          to: nextVal === null ? "Default" : nextVal ? "On" : "Off",
+        });
+      }
+    }
+    return items;
+  }, [
+    statusDraft,
+    planDraft,
+    notesDraft,
+    flaggedDraft,
+    overridesDraft,
+    tenant,
+    state.features,
+  ]);
+
+  const isDirty = pendingChanges.length > 0;
+  const overviewDirty =
+    statusDraft !== tenant.status ||
+    planDraft !== tenant.planTier ||
+    notesDraft !== tenant.internalNotes ||
+    flaggedDraft !== tenant.flaggedContent;
+  const flagsDirty = Object.keys(overridesDraft).some((fKey) => {
+    const savedVal: boolean | null =
+      fKey in tenant.featureOverrides
+        ? Boolean(tenant.featureOverrides[fKey])
+        : null;
+    return overridesDraft[fKey] !== savedVal;
+  });
+
+  function discardAll() {
+    setStatusDraft(tenant.status);
+    setPlanDraft(tenant.planTier);
+    setNotesDraft(tenant.internalNotes);
+    setFlaggedDraft(tenant.flaggedContent);
+    setOverridesDraft({});
+  }
+
+  function requestClose() {
+    if (isDirty) {
+      setConfirmDiscardOpen(true);
+    } else {
+      onClose();
+    }
+  }
+
+  async function handleSaveAll() {
+    if (!isDirty || saving) return;
+    const patch: {
+      status?: TenantStatus;
+      planTier?: PlanTier;
+      internalNotes?: string;
+      flaggedContent?: boolean;
+    } = {};
+    if (statusDraft !== tenant.status) patch.status = statusDraft;
+    if (planDraft !== tenant.planTier) patch.planTier = planDraft;
+    if (notesDraft !== tenant.internalNotes) patch.internalNotes = notesDraft;
+    if (flaggedDraft !== tenant.flaggedContent) {
+      patch.flaggedContent = flaggedDraft;
+    }
+    const overrides = Object.entries(overridesDraft)
+      .filter(([fKey, nextVal]) => {
+        const savedVal: boolean | null =
+          fKey in tenant.featureOverrides
+            ? Boolean(tenant.featureOverrides[fKey])
+            : null;
+        return nextVal !== savedVal;
+      })
+      .map(([featureKey, enabled]) => ({ featureKey, enabled }));
+
+    setSaving(true);
+    try {
+      const ok = await saveTenantChanges(
+        tenant.id,
+        patch,
+        overrides,
+        tenant.businessName
+      );
+      if (ok) {
+        setOverridesDraft({});
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!isDirty) return;
+    function onBeforeUnload(e: BeforeUnloadEvent) {
+      e.preventDefault();
+    }
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [isDirty]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !confirmDiscardOpen) {
+        if (isDirty) setConfirmDiscardOpen(true);
+        else onClose();
+      }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, isDirty, confirmDiscardOpen]);
 
   const template = getTemplate(tenant.businessType, tenant.themeSlug);
   const daysLeft = getDaysRemaining(tenant.billing.subscriptionEndsOn);
@@ -94,7 +254,6 @@ export function TenantDetailDrawer({
   }).toString()}`;
   const domainLabel = `${tenant.subdomain}.${PRIMARY_DOMAIN}`;
   const overrideCount = Object.keys(tenant.featureOverrides).length;
-  const notesChanged = notesDraft !== tenant.internalNotes;
 
   const tenantPayments = useMemo(
     () => state.payments.filter((p) => p.tenantId === tenant.id),
@@ -122,7 +281,7 @@ export function TenantDetailDrawer({
       className="fixed inset-0 z-50 flex justify-end bg-black/30 backdrop-blur-[1px]"
       role="presentation"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) requestClose();
       }}
     >
       <div
@@ -175,7 +334,7 @@ export function TenantDetailDrawer({
 
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               aria-label="Close tenant drawer"
               className="cursor-pointer rounded-md p-1.5 text-[#6b7280] hover:bg-[#f3f4f6] hover:text-[#111827]"
             >
@@ -209,19 +368,18 @@ export function TenantDetailDrawer({
               <button
                 type="button"
                 onClick={() =>
-                  updateTenantStatus(
-                    tenant.id,
-                    tenant.status === "inactive" ? "active" : "inactive"
+                  setStatusDraft((prev) =>
+                    prev === "inactive" ? "active" : "inactive"
                   )
                 }
                 className={cn(
                   "ml-auto inline-flex h-8 cursor-pointer items-center rounded-md border px-3 text-[12.5px] font-medium transition-colors",
-                  tenant.status === "inactive"
+                  statusDraft === "inactive"
                     ? "border-[#abefc6] bg-white text-[#067647] hover:bg-[#ecfdf3]"
                     : "border-[#e5e7eb] bg-white text-[#6b7280] hover:border-[#fecaca] hover:bg-[#fef2f2] hover:text-[#b42318]"
                 )}
               >
-                {tenant.status === "inactive" ? "Reactivate" : "Suspend"}
+                {statusDraft === "inactive" ? "Reactivate" : "Suspend"}
               </button>
             )}
           </div>
@@ -234,15 +392,16 @@ export function TenantDetailDrawer({
         >
           {(
             [
-              { id: "overview", label: "Overview" },
-              { id: "billing", label: "Billing" },
+              { id: "overview", label: "Overview", dirty: overviewDirty },
+              { id: "billing", label: "Billing", dirty: false },
               {
                 id: "flags",
                 label: "Features",
                 count: overrideCount > 0 ? overrideCount : undefined,
+                dirty: flagsDirty,
               },
-              { id: "support", label: "Support" },
-            ] as Array<{ id: DrawerTab; label: string; count?: number }>
+              { id: "support", label: "Support", dirty: false },
+            ] as Array<{ id: DrawerTab; label: string; count?: number; dirty: boolean }>
           ).map((item) => (
             <button
               key={item.id}
@@ -258,6 +417,12 @@ export function TenantDetailDrawer({
               )}
             >
               <span>{item.label}</span>
+              {item.dirty && (
+                <span
+                  aria-label="Unsaved changes"
+                  className="h-1.5 w-1.5 rounded-full bg-[#d97706]"
+                />
+              )}
               {item.count !== undefined && (
                 <span className="rounded-full bg-[#e5e7eb] px-1.5 py-[1px] text-[10px] font-semibold tabular-nums text-[#374151]">
                   {item.count}
@@ -354,10 +519,24 @@ export function TenantDetailDrawer({
                 </h3>
 
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-[11.5px] text-[#6b7280]">
-                    Site status
-                  </span>
-                  <div className="grid grid-cols-3 gap-1 rounded-lg border border-[#e5e7eb] bg-[#f8f9fb] p-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11.5px] text-[#6b7280]">
+                      Site status
+                    </span>
+                    {statusDraft !== tenant.status && (
+                      <span className="rounded bg-[#fffbeb] px-1.5 py-[1px] text-[10px] font-semibold text-[#92400e]">
+                        Pending
+                      </span>
+                    )}
+                  </div>
+                  <div
+                    className={cn(
+                      "grid grid-cols-3 gap-1 rounded-lg border p-1 transition-colors",
+                      statusDraft !== tenant.status
+                        ? "border-[#f59e0b]/60 bg-[#fffbeb]/60"
+                        : "border-[#e5e7eb] bg-[#f8f9fb]"
+                    )}
+                  >
                     {(
                       [
                         { id: "trial", label: "Trial" },
@@ -369,10 +548,10 @@ export function TenantDetailDrawer({
                         key={opt.id}
                         type="button"
                         disabled={!isSuperuser || tenant.isDemo}
-                        onClick={() => updateTenantStatus(tenant.id, opt.id)}
+                        onClick={() => setStatusDraft(opt.id)}
                         className={cn(
                           "h-8 rounded-md text-[12.5px] font-medium transition-colors",
-                          tenant.status === opt.id
+                          statusDraft === opt.id
                             ? "bg-white text-[#111827] shadow-xs"
                             : "text-[#6b7280] hover:text-[#111827]",
                           !isSuperuser || tenant.isDemo
@@ -387,19 +566,33 @@ export function TenantDetailDrawer({
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-[11.5px] text-[#6b7280]">
-                    Plan tier
-                  </span>
-                  <div className="grid grid-cols-3 gap-1 rounded-lg border border-[#e5e7eb] bg-[#f8f9fb] p-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11.5px] text-[#6b7280]">
+                      Plan tier
+                    </span>
+                    {planDraft !== tenant.planTier && (
+                      <span className="rounded bg-[#fffbeb] px-1.5 py-[1px] text-[10px] font-semibold text-[#92400e]">
+                        Pending
+                      </span>
+                    )}
+                  </div>
+                  <div
+                    className={cn(
+                      "grid grid-cols-3 gap-1 rounded-lg border p-1 transition-colors",
+                      planDraft !== tenant.planTier
+                        ? "border-[#f59e0b]/60 bg-[#fffbeb]/60"
+                        : "border-[#e5e7eb] bg-[#f8f9fb]"
+                    )}
+                  >
                     {(["normal", "pro", "super"] as PlanTier[]).map((tier) => (
                       <button
                         key={tier}
                         type="button"
                         disabled={!isSuperuser || tenant.isDemo}
-                        onClick={() => updateTenantPlan(tenant.id, tier)}
+                        onClick={() => setPlanDraft(tier)}
                         className={cn(
                           "h-8 rounded-md text-[12.5px] font-medium capitalize transition-colors",
-                          tenant.planTier === tier
+                          planDraft === tier
                             ? "bg-white text-[#111827] shadow-xs"
                             : "text-[#6b7280] hover:text-[#111827]",
                           !isSuperuser || tenant.isDemo
@@ -422,63 +615,71 @@ export function TenantDetailDrawer({
 
               {/* Internal Notes */}
               <section className="flex flex-col gap-2">
-                <label
-                  htmlFor="drawer-notes"
-                  className="text-[12px] font-semibold text-[#111827]"
-                >
-                  Internal notes
-                </label>
+                <div className="flex items-center justify-between">
+                  <label
+                    htmlFor="drawer-notes"
+                    className="text-[12px] font-semibold text-[#111827]"
+                  >
+                    Internal notes
+                  </label>
+                  {notesDraft !== tenant.internalNotes && (
+                    <span className="rounded bg-[#fffbeb] px-1.5 py-[1px] text-[10px] font-semibold text-[#92400e]">
+                      Pending
+                    </span>
+                  )}
+                </div>
                 <textarea
                   id="drawer-notes"
                   rows={3}
                   value={notesDraft}
                   onChange={(e) => setNotesDraft(e.target.value)}
                   placeholder="Add onboarding context or follow-up notes…"
-                  className="rounded-lg border border-[#d1d5db] p-3 text-[13px] text-[#111827] placeholder-[#9ca3af] outline-none focus:border-[#111827]"
+                  className={cn(
+                    "rounded-lg border p-3 text-[13px] text-[#111827] placeholder-[#9ca3af] outline-none focus:border-[#111827]",
+                    notesDraft !== tenant.internalNotes
+                      ? "border-[#f59e0b]/60 bg-[#fffbeb]/40"
+                      : "border-[#d1d5db]"
+                  )}
                 />
-                {notesChanged && (
-                  <div className="flex items-center justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setNotesDraft(tenant.internalNotes)}
-                      className="h-8 cursor-pointer rounded-md px-3 text-[12px] font-medium text-[#6b7280] hover:bg-[#f3f4f6]"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => updateTenantNotes(tenant.id, notesDraft)}
-                      className="h-8 cursor-pointer rounded-md bg-[#111827] px-3 text-[12px] font-medium text-white hover:bg-[#1f2937]"
-                    >
-                      Save changes
-                    </button>
-                  </div>
-                )}
               </section>
 
               {/* Content moderation */}
-              <section className="flex items-center justify-between gap-3 rounded-lg border border-[#eceef2] bg-[#fafafa] px-4 py-3">
+              <section
+                className={cn(
+                  "flex items-center justify-between gap-3 rounded-lg border px-4 py-3 transition-colors",
+                  flaggedDraft !== tenant.flaggedContent
+                    ? "border-[#f59e0b]/60 bg-[#fffbeb]/60"
+                    : "border-[#eceef2] bg-[#fafafa]"
+                )}
+              >
                 <div>
-                  <p className="text-[13px] font-medium text-[#111827]">
-                    Content moderation
-                  </p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-[13px] font-medium text-[#111827]">
+                      Content moderation
+                    </p>
+                    {flaggedDraft !== tenant.flaggedContent && (
+                      <span className="rounded bg-[#fef3c7] px-1.5 py-[1px] text-[10px] font-semibold text-[#92400e]">
+                        Pending
+                      </span>
+                    )}
+                  </div>
                   <p className="text-[12px] text-[#6b7280]">
-                    {tenant.flaggedContent
+                    {flaggedDraft
                       ? "Flagged for takedown review."
                       : "No issues reported."}
                   </p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => toggleTenantFlaggedContent(tenant.id)}
+                  onClick={() => setFlaggedDraft((prev) => !prev)}
                   className={cn(
                     "shrink-0 cursor-pointer rounded-md border px-2.5 py-1 text-[12px] font-medium transition-colors",
-                    tenant.flaggedContent
+                    flaggedDraft
                       ? "border-[#abefc6] bg-white text-[#067647] hover:bg-[#ecfdf3]"
                       : "border-[#fecaca] bg-white text-[#b42318] hover:bg-[#fef2f2]"
                   )}
                 >
-                  {tenant.flaggedContent ? "Clear flag" : "Flag content"}
+                  {flaggedDraft ? "Clear flag" : "Flag content"}
                 </button>
               </section>
             </div>
@@ -606,11 +807,20 @@ export function TenantDetailDrawer({
               <div className="divide-y divide-[#f1f3f5] rounded-lg border border-[#e6e8ec]">
                 {state.features.map((feature) => {
                   const tierDefault = Boolean(
-                    state.tierFeatures[tenant.planTier]?.[feature.key]
+                    state.tierFeatures[planDraft]?.[feature.key]
                   );
-                  const hasOverride = feature.key in tenant.featureOverrides;
+                  const savedVal: boolean | null =
+                    feature.key in tenant.featureOverrides
+                      ? Boolean(tenant.featureOverrides[feature.key])
+                      : null;
+                  const effectiveDraftVal =
+                    feature.key in overridesDraft
+                      ? overridesDraft[feature.key]
+                      : savedVal;
+                  const hasOverride = effectiveDraftVal !== null;
+                  const rowChanged = effectiveDraftVal !== savedVal;
                   const currentValue = hasOverride
-                    ? tenant.featureOverrides[feature.key]
+                    ? effectiveDraftVal
                       ? "on"
                       : "off"
                     : "default";
@@ -618,17 +828,26 @@ export function TenantDetailDrawer({
                   return (
                     <div
                       key={feature.key}
-                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                      className={cn(
+                        "flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors",
+                        rowChanged && "bg-[#fffbeb]/60"
+                      )}
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <p className="text-[13px] font-medium text-[#111827]">
                             {feature.label}
                           </p>
-                          {hasOverride && (
-                            <span className="rounded bg-[#f3f4f6] px-1.5 py-[1px] text-[10px] font-medium text-[#374151]">
-                              Override
+                          {rowChanged ? (
+                            <span className="rounded bg-[#fef3c7] px-1.5 py-[1px] text-[10px] font-semibold text-[#92400e]">
+                              Pending
                             </span>
+                          ) : (
+                            hasOverride && (
+                              <span className="rounded bg-[#f3f4f6] px-1.5 py-[1px] text-[10px] font-medium text-[#374151]">
+                                Override
+                              </span>
+                            )
                           )}
                         </div>
                         <p className="text-[11.5px] text-[#868c98]">
@@ -648,13 +867,19 @@ export function TenantDetailDrawer({
                             key={opt.id}
                             type="button"
                             disabled={!isSuperuser}
-                            onClick={() =>
-                              setTenantFeatureOverride(
-                                tenant.id,
-                                feature.key,
-                                opt.id === "default" ? null : opt.id === "on"
-                              )
-                            }
+                            onClick={() => {
+                              const nextVal =
+                                opt.id === "default" ? null : opt.id === "on";
+                              setOverridesDraft((prev) => {
+                                const copy = { ...prev };
+                                if (nextVal === savedVal) {
+                                  delete copy[feature.key];
+                                } else {
+                                  copy[feature.key] = nextVal;
+                                }
+                                return copy;
+                              });
+                            }}
                             className={cn(
                               "rounded px-2.5 py-1 text-[11.5px] font-medium transition-colors",
                               currentValue === opt.id
@@ -771,7 +996,29 @@ export function TenantDetailDrawer({
             </div>
           )}
         </div>
+
+        {/* Unified sticky unsaved changes bar */}
+        <UnsavedChangesBar
+          variant="drawer"
+          changes={pendingChanges}
+          saving={saving}
+          onDiscard={discardAll}
+          onSave={() => void handleSaveAll()}
+        />
       </div>
+
+      <ConfirmActionModal
+        open={confirmDiscardOpen}
+        title="Discard unsaved changes?"
+        description={`You have ${pendingChanges.length} unsaved ${pendingChanges.length === 1 ? "change" : "changes"} for ${tenant.businessName}. Closing now will discard them.`}
+        confirmLabel="Discard & close"
+        cancelLabel="Keep editing"
+        onCancel={() => setConfirmDiscardOpen(false)}
+        onConfirm={() => {
+          setConfirmDiscardOpen(false);
+          onClose();
+        }}
+      />
     </div>
   );
 }

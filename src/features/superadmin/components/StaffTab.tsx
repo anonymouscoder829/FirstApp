@@ -3,7 +3,8 @@
 import { FormEvent, useState } from "react";
 import { useSuperadmin } from "../context/SuperadminContext";
 import { formatRelativeTime } from "../lib/format";
-import type { AdminRole } from "../types";
+import type { AdminRole, AdminUser } from "../types";
+import { ConfirmActionModal } from "./ConfirmActionModal";
 import { RoleBadge } from "./StatusBadge";
 
 const PERMISSION_ROWS = [
@@ -28,6 +29,8 @@ export function StaffTab() {
     email: string;
     password: string;
   } | null>(null);
+  const [confirmMember, setConfirmMember] = useState<AdminUser | null>(null);
+  const [toggling, setToggling] = useState(false);
 
   async function handleAdd(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -193,7 +196,7 @@ export function StaffTab() {
                       {isSuperuser && !isSelf ? (
                         <button
                           type="button"
-                          onClick={() => toggleStaffActive(user.id)}
+                          onClick={() => setConfirmMember(user)}
                           className="cursor-pointer rounded-md border border-[#d1d5db] bg-white px-2.5 py-1 text-[12px] font-medium text-[#374151] hover:bg-[#f3f4f6]"
                         >
                           {user.active ? "Disable" : "Reactivate"}
@@ -247,6 +250,34 @@ export function StaffTab() {
           </tbody>
         </table>
       </section>
+
+      <ConfirmActionModal
+        open={Boolean(confirmMember)}
+        title={
+          confirmMember?.active
+            ? `Disable ${confirmMember.name}?`
+            : `Reactivate ${confirmMember?.name ?? "member"}?`
+        }
+        description={
+          confirmMember?.active
+            ? `${confirmMember.name} (${confirmMember.email}) will immediately lose access to the Superadmin console until reactivated.`
+            : `${confirmMember?.name ?? "This member"} will regain access with the ${confirmMember?.role ?? "support"} role.`
+        }
+        confirmLabel={confirmMember?.active ? "Disable account" : "Reactivate"}
+        tone={confirmMember?.active ? "danger" : "primary"}
+        busy={toggling}
+        onCancel={() => setConfirmMember(null)}
+        onConfirm={async () => {
+          if (!confirmMember) return;
+          setToggling(true);
+          try {
+            await toggleStaffActive(confirmMember.id);
+            setConfirmMember(null);
+          } finally {
+            setToggling(false);
+          }
+        }}
+      />
     </div>
   );
 }

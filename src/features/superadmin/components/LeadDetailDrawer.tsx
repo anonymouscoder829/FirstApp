@@ -9,7 +9,9 @@ import type { BusinessCategory } from "@/types/template";
 import { useSuperadmin } from "../context/SuperadminContext";
 import { formatRelativeTime, formatShortDate } from "../lib/format";
 import type { DemoLead, LeadStatus } from "../types";
+import { ConfirmActionModal } from "./ConfirmActionModal";
 import { LeadStatusBadge, PlanTierBadge } from "./StatusBadge";
+import { UnsavedChangesBar, type PendingChangeItem } from "./UnsavedChangesBar";
 
 interface LeadDetailDrawerProps {
   lead: DemoLead;
@@ -50,32 +52,69 @@ export function LeadDetailDrawer({
 }: LeadDetailDrawerProps) {
   const { isSuperuser, updateLead, deleteLead } = useSuperadmin();
 
+  const [statusDraft, setStatusDraft] = useState<LeadStatus>(lead.status);
   const [notesDraft, setNotesDraft] = useState(lead.notes);
   const [followUpDraft, setFollowUpDraft] = useState(lead.followUpOn ?? "");
   const [saving, setSaving] = useState(false);
   const [copiedPhone, setCopiedPhone] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
+    setStatusDraft(lead.status);
     setNotesDraft(lead.notes);
     setFollowUpDraft(lead.followUpOn ?? "");
-  }, [lead.id, lead.notes, lead.followUpOn]);
+  }, [lead.id, lead.status, lead.notes, lead.followUpOn]);
+
+  const pendingChanges: PendingChangeItem[] = [];
+  if (statusDraft !== lead.status) {
+    pendingChanges.push({
+      id: "status",
+      label: "Lead status",
+      from: lead.status,
+      to: statusDraft,
+    });
+  }
+  if (followUpDraft !== (lead.followUpOn ?? "")) {
+    pendingChanges.push({
+      id: "followUp",
+      label: "Follow-up date",
+      from: lead.followUpOn || "none",
+      to: followUpDraft || "cleared",
+    });
+  }
+  if (notesDraft !== lead.notes) {
+    pendingChanges.push({
+      id: "notes",
+      label: "Call notes",
+      from: lead.notes ? "updated" : "empty",
+      to: notesDraft ? "modified" : "cleared",
+    });
+  }
+  const isDirty = pendingChanges.length > 0;
+
+  function requestClose() {
+    if (isDirty) setConfirmDiscardOpen(true);
+    else onClose();
+  }
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !confirmDeleteOpen && !confirmDiscardOpen) {
+        if (isDirty) setConfirmDiscardOpen(true);
+        else onClose();
+      }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, isDirty, confirmDeleteOpen, confirmDiscardOpen]);
 
   const parsedTheme = parseThemeKey(lead.selectedThemeKey);
   const themeTemplate = parsedTheme
     ? getTemplate(parsedTheme.category, parsedTheme.slug)
     : null;
   const businessLabel = getBusinessTypeLabel(lead.businessTypeKey);
-
-  const isDirty =
-    notesDraft !== lead.notes || followUpDraft !== (lead.followUpOn ?? "");
 
   const waDigits = normalizeWhatsAppDigits(lead.phone);
   const waMessage = encodeURIComponent(
@@ -92,36 +131,34 @@ export function LeadDetailDrawer({
     }
   }
 
-  async function handleStatusChange(nextStatus: LeadStatus) {
-    if (nextStatus === lead.status) return;
-    setSaving(true);
-    try {
-      await updateLead(lead.id, { status: nextStatus });
-    } finally {
-      setSaving(false);
-    }
-  }
-
   async function handleSaveDetails() {
     if (!isDirty || saving) return;
     setSaving(true);
     try {
       await updateLead(lead.id, {
-        notes: notesDraft.trim(),
-        followUpOn: followUpDraft ? followUpDraft : null,
+        status: statusDraft !== lead.status ? statusDraft : undefined,
+        notes: notesDraft !== lead.notes ? notesDraft.trim() : undefined,
+        followUpOn:
+          followUpDraft !== (lead.followUpOn ?? "")
+            ? followUpDraft || null
+            : undefined,
       });
     } finally {
       setSaving(false);
     }
   }
 
-  async function handleDelete() {
-    const confirmed = window.confirm(
-      `Delete lead from ${lead.name}? This cannot be undone.`
-    );
-    if (!confirmed) return;
-    const ok = await deleteLead(lead.id);
-    if (ok) onClose();
+  async function executeDelete() {
+    setDeleting(true);
+    try {
+      const ok = await deleteLead(lead.id);
+      if (ok) {
+        setConfirmDeleteOpen(false);
+        onClose();
+      }
+    } finally {
+      setDeleting(false);
+    }
   }
 
   const displayTitle = lead.businessName || lead.name;
@@ -131,7 +168,7 @@ export function LeadDetailDrawer({
       className="fixed inset-0 z-50 flex justify-end bg-black/30 backdrop-blur-[1px]"
       role="presentation"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) requestClose();
       }}
     >
       <div
@@ -169,7 +206,7 @@ export function LeadDetailDrawer({
 
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               aria-label="Close lead drawer"
               className="cursor-pointer rounded-md p-1.5 text-[#6b7280] hover:bg-[#f3f4f6] hover:text-[#111827]"
             >
@@ -303,21 +340,35 @@ export function LeadDetailDrawer({
             </dl>
           </section>
 
-          {/* Status pipeline */}
+          {/* Status pipeline (staged into draft until Save) */}
           <section className="flex flex-col gap-2">
-            <span className="text-[12px] font-semibold text-[#111827]">
-              Lead status
-            </span>
-            <div className="grid grid-cols-4 gap-1 rounded-lg border border-[#e5e7eb] bg-[#f8f9fb] p-1">
+            <div className="flex items-center justify-between">
+              <span className="text-[12px] font-semibold text-[#111827]">
+                Lead status
+              </span>
+              {statusDraft !== lead.status && (
+                <span className="rounded bg-[#fffbeb] px-1.5 py-[1px] text-[10px] font-semibold text-[#92400e]">
+                  Pending
+                </span>
+              )}
+            </div>
+            <div
+              className={cn(
+                "grid grid-cols-4 gap-1 rounded-lg border p-1 transition-colors",
+                statusDraft !== lead.status
+                  ? "border-[#f59e0b]/60 bg-[#fffbeb]/60"
+                  : "border-[#e5e7eb] bg-[#f8f9fb]"
+              )}
+            >
               {STATUS_OPTIONS.map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
                   disabled={saving}
-                  onClick={() => handleStatusChange(opt.id)}
+                  onClick={() => setStatusDraft(opt.id)}
                   className={cn(
                     "h-8 cursor-pointer rounded-md text-[12px] font-medium transition-colors disabled:opacity-60",
-                    lead.status === opt.id
+                    statusDraft === opt.id
                       ? "bg-white text-[#111827] shadow-xs"
                       : "text-[#6b7280] hover:text-[#111827]"
                   )}
@@ -370,32 +421,14 @@ export function LeadDetailDrawer({
                 value={notesDraft}
                 onChange={(e) => setNotesDraft(e.target.value)}
                 placeholder="Record call summary, budget, preferred launch date, or objections…"
-                className="rounded-lg border border-[#d1d5db] p-3 text-[13px] text-[#111827] placeholder-[#9ca3af] outline-none focus:border-[#111827]"
+                className={cn(
+                  "rounded-lg border p-3 text-[13px] text-[#111827] placeholder-[#9ca3af] outline-none focus:border-[#111827]",
+                  notesDraft !== lead.notes
+                    ? "border-[#f59e0b]/60 bg-[#fffbeb]/40"
+                    : "border-[#d1d5db]"
+                )}
               />
             </div>
-
-            {isDirty && (
-              <div className="flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNotesDraft(lead.notes);
-                    setFollowUpDraft(lead.followUpOn ?? "");
-                  }}
-                  className="h-8 cursor-pointer rounded-md px-3 text-[12px] font-medium text-[#6b7280] hover:bg-[#f3f4f6]"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={handleSaveDetails}
-                  className="h-8 cursor-pointer rounded-md bg-[#111827] px-3.5 text-[12px] font-medium text-white hover:bg-[#1f2937] disabled:opacity-50"
-                >
-                  {saving ? "Saving…" : "Save changes"}
-                </button>
-              </div>
-            )}
           </section>
 
           {/* Delete spam action */}
@@ -403,7 +436,7 @@ export function LeadDetailDrawer({
             <div className="mt-auto border-t border-[#f1f3f5] pt-4">
               <button
                 type="button"
-                onClick={handleDelete}
+                onClick={() => setConfirmDeleteOpen(true)}
                 className="cursor-pointer text-[12px] font-medium text-[#b42318] hover:underline"
               >
                 Delete lead permanently
@@ -411,6 +444,19 @@ export function LeadDetailDrawer({
             </div>
           )}
         </div>
+
+        {/* Unified sticky unsaved changes bar */}
+        <UnsavedChangesBar
+          variant="drawer"
+          changes={pendingChanges}
+          saving={saving}
+          onDiscard={() => {
+            setStatusDraft(lead.status);
+            setNotesDraft(lead.notes);
+            setFollowUpDraft(lead.followUpOn ?? "");
+          }}
+          onSave={() => void handleSaveDetails()}
+        />
 
         {/* Footer CTA: Convert to tenant */}
         {isSuperuser && !lead.convertedTenantId && (
@@ -428,6 +474,29 @@ export function LeadDetailDrawer({
           </div>
         )}
       </div>
+
+      <ConfirmActionModal
+        open={confirmDeleteOpen}
+        title="Delete lead permanently?"
+        description={`This deletes the demo request from ${lead.name}. This cannot be undone.`}
+        confirmLabel="Delete lead"
+        busy={deleting}
+        onCancel={() => setConfirmDeleteOpen(false)}
+        onConfirm={() => void executeDelete()}
+      />
+
+      <ConfirmActionModal
+        open={confirmDiscardOpen}
+        title="Discard unsaved changes?"
+        description="You have unsaved edits for this lead. Leaving now will discard them."
+        confirmLabel="Discard & close"
+        cancelLabel="Keep editing"
+        onCancel={() => setConfirmDiscardOpen(false)}
+        onConfirm={() => {
+          setConfirmDiscardOpen(false);
+          onClose();
+        }}
+      />
     </div>
   );
 }

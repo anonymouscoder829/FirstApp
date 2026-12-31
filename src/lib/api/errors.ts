@@ -116,7 +116,25 @@ export function mapDatabaseError(err: unknown, fallbackMessage: string): AppErro
     case "PGRST116":
     case "P0002":
       return notFound();
-    default:
+    case "57014":
+      console.error("[DB Error] Query timed out", { code, message: pg?.message, details: pg?.details });
+      return new AppError(504, "INTERNAL_ERROR", "Database request timed out. Please try again.");
+    default: {
+      const msg = String(pg?.message ?? "");
+      console.error("[DB Error]", {
+        code: code || undefined,
+        message: msg || undefined,
+        details: pg?.details || undefined,
+        fallbackMessage,
+      });
+      if (/fetch failed|ECONNRESET|ETIMEDOUT|UND_ERR|network/i.test(msg)) {
+        return new AppError(
+          503,
+          "INTERNAL_ERROR",
+          "Could not reach the database right now. Check your connection and try again."
+        );
+      }
       return new AppError(500, "INTERNAL_ERROR", fallbackMessage);
+    }
   }
 }

@@ -96,7 +96,21 @@ interface SuperadminContextValue {
     featureKey: string,
     value: boolean | null
   ) => Promise<void>;
+  saveTenantChanges: (
+    tenantId: string,
+    patch: {
+      status?: TenantStatus;
+      planTier?: PlanTier;
+      internalNotes?: string;
+      flaggedContent?: boolean;
+    },
+    overrides: Array<{ featureKey: string; enabled: boolean | null }>,
+    label?: string
+  ) => Promise<boolean>;
   toggleTierFeature: (tier: PlanTier, featureKey: string) => Promise<void>;
+  saveTierFeatures: (
+    changes: Array<{ planTier: PlanTier; featureKey: string; enabled: boolean }>
+  ) => Promise<boolean>;
   recordPayment: (input: RecordPaymentInput) => Promise<void>;
   impersonateTenant: (
     tenant: TenantRecord,
@@ -423,6 +437,49 @@ export function SuperadminProvider({ children }: { children: ReactNode }) {
     [loadAllData, showToast]
   );
 
+  const saveTenantChanges = useCallback(
+    async (
+      tenantId: string,
+      patch: {
+        status?: TenantStatus;
+        planTier?: PlanTier;
+        internalNotes?: string;
+        flaggedContent?: boolean;
+      },
+      overrides: Array<{ featureKey: string; enabled: boolean | null }>,
+      label = "tenant"
+    ): Promise<boolean> => {
+      try {
+        if (Object.keys(patch).length > 0) {
+          await apiRequest(`/api/admin/tenants/${tenantId}`, {
+            method: "PATCH",
+            body: JSON.stringify(patch),
+          });
+        }
+        for (const ov of overrides) {
+          await apiRequest(`/api/admin/tenants/${tenantId}/overrides`, {
+            method: "PUT",
+            body: JSON.stringify(ov),
+          });
+        }
+        await loadAllData();
+        const total = Object.keys(patch).length + overrides.length;
+        showToast(
+          total === 1
+            ? `Saved 1 change for ${label}`
+            : `Saved ${total} changes for ${label}`
+        );
+        return true;
+      } catch (err) {
+        showToast(
+          err instanceof Error ? err.message : "Failed to save tenant changes."
+        );
+        return false;
+      }
+    },
+    [loadAllData, showToast]
+  );
+
   const toggleTierFeature = useCallback(
     async (tier: PlanTier, featureKey: string) => {
       const current = Boolean(state.tierFeatures[tier]?.[featureKey]);
@@ -448,6 +505,43 @@ export function SuperadminProvider({ children }: { children: ReactNode }) {
       }
     },
     [loadAllData, showToast, state.tierFeatures]
+  );
+
+  const saveTierFeatures = useCallback(
+    async (
+      changes: Array<{ planTier: PlanTier; featureKey: string; enabled: boolean }>
+    ): Promise<boolean> => {
+      if (changes.length === 0) return true;
+      try {
+        let latestMatrix: TierFeatureMatrix | null = null;
+        for (const ch of changes) {
+          const res = await apiRequest<{ tierFeatures: TierFeatureMatrix }>(
+            "/api/admin/catalog/tier-features",
+            {
+              method: "PUT",
+              body: JSON.stringify(ch),
+            }
+          );
+          latestMatrix = res.data.tierFeatures;
+        }
+        if (latestMatrix) {
+          setState((prev) => ({ ...prev, tierFeatures: latestMatrix! }));
+        }
+        showToast(
+          changes.length === 1
+            ? "Saved 1 feature flag change"
+            : `Saved ${changes.length} feature flag changes`
+        );
+        void loadAllData();
+        return true;
+      } catch (err) {
+        showToast(
+          err instanceof Error ? err.message : "Failed to save feature flags."
+        );
+        return false;
+      }
+    },
+    [loadAllData, showToast]
   );
 
   const recordPayment = useCallback(
@@ -576,7 +670,9 @@ export function SuperadminProvider({ children }: { children: ReactNode }) {
       updateLead,
       deleteLead,
       setTenantFeatureOverride,
+      saveTenantChanges,
       toggleTierFeature,
+      saveTierFeatures,
       recordPayment,
       impersonateTenant,
       addStaffMember,
@@ -602,7 +698,9 @@ export function SuperadminProvider({ children }: { children: ReactNode }) {
       updateLead,
       deleteLead,
       setTenantFeatureOverride,
+      saveTenantChanges,
       toggleTierFeature,
+      saveTierFeatures,
       recordPayment,
       impersonateTenant,
       addStaffMember,
